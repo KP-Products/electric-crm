@@ -278,7 +278,10 @@ export default function useElectricityNoticeCspk() {
 
   const onExportHaAp = useCallback(async (bill: Bill) => {
     if (!bill.periodId) {
-      showToast({ type: TYPE_TOAST.ERROR, content: 'Không tìm thấy kỳ ghi chỉ số để xuất biên bản' });
+      showToast({
+        type: TYPE_TOAST.ERROR,
+        content: 'Không tìm thấy kỳ ghi chỉ số để xuất biên bản'
+      });
       return;
     }
 
@@ -310,6 +313,7 @@ export default function useElectricityNoticeCspk() {
 
   return {
     filter,
+    filterApplied,
     bills,
     total,
     loading,
@@ -329,6 +333,7 @@ export default function useElectricityNoticeCspk() {
     onConfirmBill,
     onRejectBill,
     onExportNotice,
-    onExportHaAp
+    onExportHaAp,
+    refresh
   };
 }

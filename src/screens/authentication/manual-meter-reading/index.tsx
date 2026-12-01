@@ -265,24 +265,6 @@ const ManualMeterReadingScreen = ({
               onClick={() => onSave('DRAFT')}
               classNames="mobile:w-full mobile:justify-center"
             />
-            <ButtonBase
-              type="primary"
-              customContent={
-                <div className="flex items-center gap-8">
-                  <CheckCircleOutlined />
-                  <span>{savingConfirm ? 'Đang lưu...' : 'Xác nhận và Lưu'}</span>
-                </div>
-              }
-              disabled={
-                savingConfirm ||
-                loadingMeters ||
-                loadingDetail ||
-                hasUnsyncedFilter ||
-                isSelectedMeterConfirmed
-              }
-              onClick={() => onSave('SAVED')}
-              classNames="mobile:w-full mobile:justify-center"
-            />
           </Flex>
         </Flex>
 
@@ -717,7 +699,9 @@ const ManualMeterReadingScreen = ({
                   <div className="rounded-radius-m border border-color-300 bg-color-50 p-12">
                     <TextBase
                       classNames="caption1 !text-color-700"
-                      text={`Ảnh chụp từ công tơ để đối chiếu (${selectedMeter.uploadedPhotos.length + selectedMeter.pendingPhotos.length}/${maxPhotoCount})`}
+                      text={`Ảnh chụp từ công tơ để đối chiếu (${
+                        selectedMeter.uploadedPhotos.length + selectedMeter.pendingPhotos.length
+                      }/${maxPhotoCount})`}
                     />
                     <div className="mt-8 flex min-h-[146px] flex-col items-center justify-center rounded-radius-m border border-dashed border-color-300 bg-color-100 p-8 text-center">
                       {selectedMeter.uploadedPhotos.length + selectedMeter.pendingPhotos.length ? (
@@ -831,6 +815,24 @@ const ManualMeterReadingScreen = ({
                     }
                     onClick={onClearSelectedMeter}
                     disabled={savingConfirm || isSelectedMeterConfirmed}
+                    classNames="min-w-[120px] mobile:flex-1 mobile:justify-center"
+                  />
+                  <ButtonBase
+                    type="primary"
+                    customContent={
+                      <div className="flex items-center gap-8">
+                        <CheckCircleOutlined />
+                        <span>{savingConfirm ? 'Đang lưu...' : 'Xác nhận và Lưu'}</span>
+                      </div>
+                    }
+                    disabled={
+                      savingConfirm ||
+                      loadingMeters ||
+                      loadingDetail ||
+                      hasUnsyncedFilter ||
+                      isSelectedMeterConfirmed
+                    }
+                    onClick={() => onSave('SAVED')}
                     classNames="min-w-[120px] mobile:flex-1 mobile:justify-center"
                   />
                 </Flex>

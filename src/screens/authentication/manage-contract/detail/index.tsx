@@ -7,7 +7,8 @@ import {
   K_SIZE_120,
   K_SIZE_160,
   K_SIZE_200,
-  K_SIZE_8, K_SIZE_130
+  K_SIZE_8,
+  K_SIZE_130
 } from '@constant';
 import { Divider, Flex, Spin, type TableColumnsType } from 'antd';
 import ButtonBase from 'components/button';
@@ -30,11 +31,16 @@ import {
 import useContractDetail from '../hooks/useContractDetail';
 import {
   DOCUMENT_TYPE_LABEL_MAP,
+  INVOICE_MODE_OPTIONS,
   displayText,
   getContractStatusMeta,
   renderContractDate
 } from '../utils';
-import { getMeterStatusLabel, getMeterStatusType } from '../../meter-management/utils/constant';
+import {
+  getMeterStatusLabel,
+  getMeterStatusType,
+  getVoltageLevelLabel
+} from '../../meter-management/utils/constant';
 
 const DetailItem = ({ label, value }: { label: string; value: ReactNode }) => (
   <div className="min-w-0">
@@ -91,6 +97,21 @@ const ManageContractDetailScreen = () => {
         key: 'installationDate',
         width: K_SIZE_200,
         render: (date?: string) => renderContractDate(date)
+      },
+      {
+        title: 'Mức điện áp',
+        dataIndex: 'voltageLevel',
+        key: 'voltageLevel',
+        width: K_SIZE_130,
+        render: (value?: string) => getVoltageLevelLabel(value)
+      },
+      {
+        title: 'Xuất hóa đơn',
+        dataIndex: 'invoiceMode',
+        key: 'invoiceMode',
+        width: K_SIZE_200,
+        render: (value?: string) =>
+          displayText(INVOICE_MODE_OPTIONS.find((option) => option.value === value)?.label || value)
       },
       {
         title: 'Ngày gỡ bỏ',

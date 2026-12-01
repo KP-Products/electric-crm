@@ -71,10 +71,27 @@ export const DEFAULT_CONTRACT_FILTER: ContractFilter = {
   createdBy: ''
 };
 
+export const INVOICE_MODE = {
+  THEO_KY: 'THEO_KY',
+  TONG_HOP: 'TONG_HOP'
+};
+
+export const CONTRACT_VOLTAGE_OPTIONS = [
+  { value: 'HA_AP', label: 'Hạ áp' },
+  { value: 'TRUNG_AP', label: 'Trung áp' }
+];
+
+export const INVOICE_MODE_OPTIONS = [
+  { value: INVOICE_MODE.THEO_KY, label: 'Theo kỳ ghi chỉ số' },
+  { value: INVOICE_MODE.TONG_HOP, label: 'Tổng hợp theo kỳ tổng' }
+];
+
 export const EMPTY_CONTRACT_METER_LINE: ContractMeterLine = {
   meterId: '',
   feederId: '',
-  installationDate: ''
+  installationDate: '',
+  voltageLevel: '',
+  invoiceMode: INVOICE_MODE.THEO_KY
 };
 
 export const DEFAULT_CONTRACT_FORM: ContractForm = {
@@ -155,7 +172,9 @@ export const buildContractFormValues = (contract?: Contract, withMeters = true):
       ? contract.meters.map((meter) => ({
           meterId: meter.meterId,
           feederId: meter.feederId || '',
-          installationDate: formatContractDate(meter.installationDate)
+          installationDate: formatContractDate(meter.installationDate),
+          voltageLevel: meter.voltageLevel || '',
+          invoiceMode: meter.invoiceMode || INVOICE_MODE.THEO_KY
         }))
       : [EMPTY_CONTRACT_METER_LINE],
   signedDate: formatContractDate(contract?.signedDate),
@@ -194,7 +213,9 @@ export const buildCreateContractBody = (data: ContractForm): CreateContractReq =
   meters: data.meters.map((meter) => ({
     meterId: meter.meterId,
     feederId: meter.feederId,
-    installationDate: formatContractDate(meter.installationDate)
+    installationDate: formatContractDate(meter.installationDate),
+    voltageLevel: meter.voltageLevel,
+    invoiceMode: meter.invoiceMode
   })),
   signedDate: formatContractDate(data.signedDate),
   effectiveDate: formatContractDate(data.effectiveDate),

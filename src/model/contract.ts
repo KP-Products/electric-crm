@@ -4,6 +4,10 @@ export interface ContractMeterLine {
   meterId: string;
   feederId: string;
   installationDate: string;
+  /** HA_AP | TRUNG_AP — mức điện áp theo hợp đồng. */
+  voltageLevel: string;
+  /** THEO_KY | TONG_HOP — kiểu xuất hóa đơn. */
+  invoiceMode: string;
 }
 
 export interface ContractMeter {
@@ -18,6 +22,7 @@ export interface ContractMeter {
   feederId?: string;
   feederCode?: string;
   installationDate?: string;
+  invoiceMode?: string;
 }
 
 export interface ContractMeterChangeEvent {
