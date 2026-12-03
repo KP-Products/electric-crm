@@ -313,7 +313,6 @@ export default function useElectricityNoticeCspk() {
 
   return {
     filter,
-    filterApplied,
     bills,
     total,
     loading,
@@ -333,7 +332,6 @@ export default function useElectricityNoticeCspk() {
     onConfirmBill,
     onRejectBill,
     onExportNotice,
-    onExportHaAp,
-    refresh
+    onExportHaAp
   };
 }

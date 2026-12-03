@@ -1,15 +1,11 @@
 import appServices from '@app-services';
 import { ApiResponse } from 'model/common';
 import {
-  AggregateCandidatesReq,
-  AggregateCandidatesRes,
   BillDetailReq,
   BillDetailRes,
   BillRes,
   ConfirmBillReq,
   ConfirmBillRes,
-  CreateAggregateBillsReq,
-  CreateAggregateBillsRes,
   CreateBillForPeriodReq,
   ExportBillNoticeReq,
   ExportBillNoticeRes,
@@ -42,28 +38,6 @@ async function searchBills(params: SearchBillsReq): Promise<ApiResponse<SearchBi
 async function createBillForPeriod(params: CreateBillForPeriodReq): Promise<ApiResponse<BillRes>> {
   try {
     const rs = await appServices.post(ApiConstants.BILLING_BILL_CREATE_FOR_PERIOD, params);
-    return rs.data;
-  } catch (error: any) {
-    return error;
-  }
-}
-
-async function getAggregateCandidates(
-  params: AggregateCandidatesReq
-): Promise<ApiResponse<AggregateCandidatesRes>> {
-  try {
-    const rs = await appServices.post(ApiConstants.BILLING_BILL_AGGREGATE_CANDIDATES, params);
-    return rs.data;
-  } catch (error: any) {
-    return error;
-  }
-}
-
-async function createAggregateBills(
-  params: CreateAggregateBillsReq
-): Promise<ApiResponse<CreateAggregateBillsRes>> {
-  try {
-    const rs = await appServices.post(ApiConstants.BILLING_BILL_CREATE_AGGREGATE, params);
     return rs.data;
   } catch (error: any) {
     return error;
@@ -128,8 +102,6 @@ async function exportHaAp(params: ExportHaApReq): Promise<ExportHaApRes> {
 const billServices = {
   searchBills,
   createBillForPeriod,
-  getAggregateCandidates,
-  createAggregateBills,
   getBillDetail,
   confirmBill,
   rejectBill,

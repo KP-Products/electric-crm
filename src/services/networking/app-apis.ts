@@ -242,8 +242,6 @@ const ApiEndPoint = {
   BILLING_BILL_CONFIRM: '/admin/billing/bills/confirm',
   BILLING_BILL_REJECT: '/admin/billing/bills/reject',
   BILLING_BILL_EXPORT_NOTICE: '/admin/billing/bills/export-notice',
-  BILLING_BILL_AGGREGATE_CANDIDATES: '/admin/billing/bills/aggregate-candidates',
-  BILLING_BILL_CREATE_AGGREGATE: '/admin/billing/bills/create-aggregate',
 
   // BILLING 5.5 - CHOT SO EVN
   BILLING_READING_BATCH_SEARCH: '/admin/billing/reading-batches/search',
