@@ -1415,18 +1415,13 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
 
       const periodFrom = dayjs(filterApplied.periodFrom, FORMAT_DATE_API, true);
       const periodTo = dayjs(filterApplied.periodTo, FORMAT_DATE_API, true);
-      const selectedPeriodRange = getPeriodDateRange(filterApplied.periodCode);
-      const selectedPeriodStart = dayjs(selectedPeriodRange.from, FORMAT_DATE_API, true);
-      const selectedPeriodEnd = dayjs(selectedPeriodRange.to, FORMAT_DATE_API, true);
       if (
         !periodInfo.from ||
         !periodInfo.to ||
         !filterApplied.readingDate ||
         !periodFrom.isValid() ||
         !periodTo.isValid() ||
-        !periodTo.isAfter(periodFrom, 'day') ||
-        periodFrom.isBefore(selectedPeriodStart, 'day') ||
-        periodTo.isAfter(selectedPeriodEnd, 'day')
+        !periodTo.isAfter(periodFrom, 'day')
       ) {
         showToast({
           type: TYPE_TOAST.ERROR,
@@ -1621,6 +1616,7 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
                 if (saved) hideDialog();
               } finally {
                 setSavingConfirm(false);
+                hideDialog();
               }
             }
           },
