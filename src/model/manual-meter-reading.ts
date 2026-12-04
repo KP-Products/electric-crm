@@ -46,6 +46,7 @@ export interface MeterReadingPeriod {
   meterNumber: string;
   customerId: number;
   periodCode: string;
+  periodNo?: number;
   periodFrom: string;
   periodTo: string;
   readingDate: string;

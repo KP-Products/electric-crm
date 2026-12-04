@@ -41,6 +41,13 @@ dayjs.extend(customParseFormat);
 
 const requiredMark = <span className="text-error-600">{REQUIRED_MARK}</span>;
 
+/**
+ * Kỳ ghi được vắt qua tháng (vd kỳ 10/2026 từ 20/09 đến 20/10) nhưng cả kỳ tổng dài tối đa 30 ngày
+ * (ngày cuối − ngày đầu). Ô ngày chỉ chặn 30 ngày cho chính kỳ đang nhập; BE kiểm thêm cả kỳ tổng
+ * (gộp các kỳ con đã có) và việc nối tiếp ngày cuối kỳ trước.
+ */
+const MAX_PERIOD_DAYS = 30;
+
 const formatNumber = (value?: number) => {
   if (value === undefined || value === null || !Number.isFinite(value)) return NULL_VALUE;
   return formatNumberValueWithCommas(value);
@@ -324,7 +331,9 @@ const ManualMeterReadingScreen = ({
               format={FORMAT_DATE_PARAMS}
               disabledDate={(date) =>
                 Boolean(
-                  periodToDate?.isValid() && !date.isBefore(periodToDate, 'day')
+                  periodToDate?.isValid() &&
+                    (!date.isBefore(periodToDate, 'day') ||
+                      periodToDate.diff(date, 'day') > MAX_PERIOD_DAYS)
                 )
               }
               onChange={(date) => {
@@ -345,7 +354,9 @@ const ManualMeterReadingScreen = ({
               format={FORMAT_DATE_PARAMS}
               disabledDate={(date) =>
                 Boolean(
-                  periodFromDate?.isValid() && !date.isAfter(periodFromDate, 'day')
+                  periodFromDate?.isValid() &&
+                    (!date.isAfter(periodFromDate, 'day') ||
+                      date.diff(periodFromDate, 'day') > MAX_PERIOD_DAYS)
                 )
               }
               onChange={(date) => {
