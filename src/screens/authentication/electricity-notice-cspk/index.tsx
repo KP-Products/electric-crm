@@ -491,7 +491,7 @@ const ElectricityNoticeCspkScreen = () => {
             <Flex justify="space-between" align="center" gap={8} className="mb-12 min-h-32">
               <TextBase
                 classNames="body3 !text-color-700"
-                text="Tick đủ các kỳ con của kỳ tổng rồi bấm Xuất theo kỳ tổng."
+                text="Tick đủ các kỳ con của kỳ tổng (đủ 30 ngày) rồi bấm Xuất theo kỳ tổng."
               />
               {aggregateBill.selectedCount > K_SIZE_0 && (
                 <ButtonBase
