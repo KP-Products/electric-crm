@@ -6,6 +6,7 @@ import {
   DownloadOutlined,
   EyeOutlined,
   FilePdfOutlined,
+  MergeCellsOutlined,
   MoreOutlined,
   SearchOutlined
 } from '@ant-design/icons';
@@ -28,6 +29,8 @@ import { AGGREGATE_PERIOD_NO, Bill, BillDetailItem, BillPayStatus, BillStatus } 
 import { useCallback, useMemo, useState } from 'react';
 import { displayDateFromServer } from 'utils/date';
 import { formatNumberValueWithCommas } from 'utils/number-input';
+import ReadingDetailModal, { ReadingDetailTarget } from './ReadingDetailModal';
+import useAggregateBill, { NoticeRow } from './useAggregateBill';
 import useElectricityNoticeCspk from './useElectricityNoticeCspk';
 
 const STATUS_OPTIONS = [
@@ -76,13 +79,13 @@ const formatNumber = (value?: number | string) => {
 };
 
 /**
- * "11/2026 - Kỳ 2" (thông báo theo kỳ ghi chỉ số) hoặc "11/2026 - Tổng hợp" (giấy báo gộp cả kỳ
- * tổng đã lập trước đây).
+ * "11/2026", "11/2026 - Tổng hợp" (giấy báo gộp cả kỳ tổng) hoặc "11/2026 - Kỳ 1" (1 kỳ con đang
+ * chờ xuất tổng hợp).
  */
-const formatBillPeriod = (bill?: Partial<Bill>) => {
+const formatBillPeriod = (bill?: Partial<Bill> & Pick<NoticeRow, 'subPeriod'>) => {
   if (!bill?.periodCode) return NULL_VALUE;
-  if (bill.periodNo === AGGREGATE_PERIOD_NO) return `${bill.periodCode} - Tổng hợp`;
-  return bill.periodNo ? `${bill.periodCode} - Kỳ ${bill.periodNo}` : bill.periodCode;
+  if (bill.subPeriod) return `${bill.periodCode} - Kỳ ${bill.subPeriod.periodNo}`;
+  return bill.periodNo === AGGREGATE_PERIOD_NO ? `${bill.periodCode} - Tổng hợp` : bill.periodCode;
 };
 
 const formatMoney = (value?: number) =>
@@ -91,6 +94,7 @@ const formatMoney = (value?: number) =>
 const ElectricityNoticeCspkScreen = () => {
   const {
     filter,
+    filterApplied,
     bills,
     total,
     loading,
@@ -110,13 +114,32 @@ const ElectricityNoticeCspkScreen = () => {
     onConfirmBill,
     onRejectBill,
     onExportNotice,
-    onExportHaAp
+    onExportHaAp,
+    refresh
   } = useElectricityNoticeCspk();
+  const aggregateBill = useAggregateBill(filterApplied, currentPage, refresh);
   const [createOpen, setCreateOpen] = useState(false);
   const [periodId, setPeriodId] = useState('');
   const [voltageLevel, setVoltageLevel] = useState('TRUNG_AP');
   const [vatRate, setVatRate] = useState('8');
   const [billToReject, setBillToReject] = useState<Bill | null>(null);
+  const [readingTarget, setReadingTarget] = useState<ReadingDetailTarget | null>(null);
+
+  // Dòng kỳ con: xem đúng kỳ đó; giấy báo tổng hợp: mọi kỳ con của kỳ tổng; giấy báo theo kỳ: kỳ của nó.
+  const onViewReadings = useCallback((row: NoticeRow) => {
+    if (!row.meterNumber || !row.periodCode) return;
+    const periodIds = row.subPeriod?.id
+      ? [row.subPeriod.id]
+      : row.periodNo !== AGGREGATE_PERIOD_NO && row.periodId
+        ? [row.periodId]
+        : undefined;
+    setReadingTarget({
+      title: `Chỉ số công tơ ${row.meterNumber} - ${formatBillPeriod(row)}`,
+      meterNumber: row.meterNumber,
+      periodCode: row.periodCode,
+      periodIds
+    });
+  }, []);
 
   const onConfirmReject = useCallback(async () => {
     if (!billToReject) return;
@@ -158,15 +181,45 @@ const ElectricityNoticeCspkScreen = () => {
         key: 'index',
         align: 'center',
         width: 72,
-        render: (_: unknown, __: Bill, index: number) =>
-          (currentPage - K_SIZE_1) * DEFAULT_PAGE_SIZE + index + K_SIZE_1
+        render: (_: unknown, row: NoticeRow) =>
+          row.candidate
+            ? ''
+            : (currentPage - K_SIZE_1) * DEFAULT_PAGE_SIZE +
+              bills.findIndex((bill) => bill.id === row.id) +
+              K_SIZE_1
       },
       {
         title: 'Kỳ tính tiền',
         dataIndex: 'periodCode',
         key: 'periodCode',
         width: 180,
-        render: (_: string, row: Bill) => formatBillPeriod(row)
+        render: (_: string, row: NoticeRow) =>
+          row.subPeriod?.periodFrom ? (
+            <div>
+              <div>{formatBillPeriod(row)}</div>
+              <div className="text-12 text-color-600">
+                {displayDateFromServer(row.subPeriod.periodFrom)} -{' '}
+                {displayDateFromServer(row.subPeriod.periodTo || '')}
+              </div>
+            </div>
+          ) : (
+            formatBillPeriod(row)
+          )
+      },
+      {
+        title: 'Chi tiết chỉ số',
+        key: 'readings',
+        width: 130,
+        align: 'center',
+        render: (_: unknown, row: NoticeRow) => (
+          <button
+            type="button"
+            className="cursor-pointer font-semibold text-link-600 hover:underline"
+            onClick={() => onViewReadings(row)}
+          >
+            Xem
+          </button>
+        )
       },
       {
         title: 'Số công tơ',
@@ -226,7 +279,27 @@ const ElectricityNoticeCspkScreen = () => {
         dataIndex: 'status',
         key: 'status',
         width: 165,
-        render: (status: BillStatus) => {
+        render: (status: BillStatus, row: NoticeRow) => {
+          if (row.candidate) {
+            // Lý do chặn dài -> để trong tooltip, nhãn ngắn giữ dòng thấp như các dòng khác.
+            return row.candidate.blocker ? (
+              <Tooltip title={row.candidate.blocker}>
+                <span>
+                  <Status
+                    type={TYPE_STATUS.ERROR}
+                    kind={KIND_STATUS.SECONDARY}
+                    content="Chưa xuất được"
+                  />
+                </span>
+              </Tooltip>
+            ) : (
+              <Status
+                type={TYPE_STATUS.PENDING}
+                kind={KIND_STATUS.SECONDARY}
+                content="Chờ xuất tổng hợp"
+              />
+            );
+          }
           const meta = getBillStatusMeta(status);
           return <Status type={meta.type} kind={KIND_STATUS.SECONDARY} content={meta.label} />;
         }
@@ -236,7 +309,8 @@ const ElectricityNoticeCspkScreen = () => {
         dataIndex: 'payStatus',
         key: 'payStatus',
         width: 145,
-        render: (status: BillPayStatus) => {
+        render: (status: BillPayStatus, row: NoticeRow) => {
+          if (row.candidate) return NULL_VALUE;
           const meta = getPayStatusMeta(status);
           return <Status type={meta.type} kind={KIND_STATUS.SECONDARY} content={meta.label} />;
         }
@@ -246,73 +320,76 @@ const ElectricityNoticeCspkScreen = () => {
         key: 'action',
         fixed: 'right',
         align: 'center',
-        render: (_: unknown, bill: Bill) => (
-          <Flex justify="center">
-            <Dropdown
-              trigger={['click']}
-              menu={{
-                items: [
-                  {
-                    key: 'detail',
-                    icon: <EyeOutlined className="text-color-700" />,
-                    label: 'Xem chi tiết hóa đơn',
-                    onClick: () => onOpenDetail(bill)
-                  },
-                  // Giấy báo đã từ chối không duyệt thẳng được: lưu lại số liệu rồi lập lại.
-                  ...(bill.status !== 'CONFIRMED' && bill.status !== 'REJECTED'
-                    ? [
-                        {
-                          key: 'confirm',
-                          icon: <CheckCircleOutlined className="text-success-600" />,
-                          label: 'Xác nhận hóa đơn và gửi email',
-                          onClick: () => onConfirmBill(bill)
-                        }
-                      ]
-                    : []),
-                  ...(bill.status === 'CHO_DUYET'
-                    ? [
-                        {
-                          key: 'reject',
-                          icon: <CloseCircleOutlined className="text-error-500" />,
-                          label: 'Từ chối hóa đơn',
-                          onClick: () => setBillToReject(bill)
-                        }
-                      ]
-                    : []),
-                  {
-                    key: 'export-electricity',
-                    icon: <FilePdfOutlined className="text-error-500" />,
-                    label: 'Xuất thông báo tiền điện PDF',
-                    onClick: () => onExportNotice(bill, 'DIEN')
-                  },
-                  {
-                    key: 'export-cspk',
-                    icon: <DownloadOutlined className="text-primary-600" />,
-                    label: 'Xuất thông báo tiền CSPK PDF',
-                    onClick: () => onExportNotice(bill, 'CSPK')
-                  },
-                  {
-                    key: 'export-ha-ap',
-                    icon: <DownloadOutlined className="text-primary-600" />,
-                    label: 'Xuất BB hạ áp',
-                    onClick: () => onExportHaAp(bill)
-                  }
-                ]
-              }}
-            >
-              <button
-                type="button"
-                className="cursor-pointer rounded px-8 py-4 text-color-700 hover:bg-color-100 hover:text-primary-600"
-                aria-label="Mở thao tác hóa đơn"
+        render: (_: unknown, bill: Bill & NoticeRow) =>
+          bill.candidate ? (
+            NULL_VALUE
+          ) : (
+            <Flex justify="center">
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: [
+                    {
+                      key: 'detail',
+                      icon: <EyeOutlined className="text-color-700" />,
+                      label: 'Xem chi tiết hóa đơn',
+                      onClick: () => onOpenDetail(bill)
+                    },
+                    // Giấy báo đã từ chối không duyệt thẳng được: lưu lại số liệu rồi lập lại.
+                    ...(bill.status !== 'CONFIRMED' && bill.status !== 'REJECTED'
+                      ? [
+                          {
+                            key: 'confirm',
+                            icon: <CheckCircleOutlined className="text-success-600" />,
+                            label: 'Xác nhận hóa đơn và gửi email',
+                            onClick: () => onConfirmBill(bill)
+                          }
+                        ]
+                      : []),
+                    ...(bill.status === 'CHO_DUYET'
+                      ? [
+                          {
+                            key: 'reject',
+                            icon: <CloseCircleOutlined className="text-error-500" />,
+                            label: 'Từ chối hóa đơn',
+                            onClick: () => setBillToReject(bill)
+                          }
+                        ]
+                      : []),
+                    {
+                      key: 'export-electricity',
+                      icon: <FilePdfOutlined className="text-error-500" />,
+                      label: 'Xuất thông báo tiền điện PDF',
+                      onClick: () => onExportNotice(bill, 'DIEN')
+                    },
+                    {
+                      key: 'export-cspk',
+                      icon: <DownloadOutlined className="text-primary-600" />,
+                      label: 'Xuất thông báo tiền CSPK PDF',
+                      onClick: () => onExportNotice(bill, 'CSPK')
+                    },
+                    {
+                      key: 'export-ha-ap',
+                      icon: <DownloadOutlined className="text-primary-600" />,
+                      label: 'Xuất BB hạ áp',
+                      onClick: () => onExportHaAp(bill)
+                    }
+                  ]
+                }}
               >
-                <MoreOutlined />
-              </button>
-            </Dropdown>
-          </Flex>
-        )
+                <button
+                  type="button"
+                  className="cursor-pointer rounded px-8 py-4 text-color-700 hover:bg-color-100 hover:text-primary-600"
+                  aria-label="Mở thao tác hóa đơn"
+                >
+                  <MoreOutlined />
+                </button>
+              </Dropdown>
+            </Flex>
+          )
       }
     ],
-    [currentPage, onConfirmBill, onExportHaAp, onExportNotice, onOpenDetail, onRejectBill]
+    [bills, currentPage, onConfirmBill, onExportHaAp, onExportNotice, onOpenDetail, onViewReadings]
   );
 
   const breadcrumbList = [
@@ -410,19 +487,65 @@ const ElectricityNoticeCspkScreen = () => {
         </div>
 
         <div className="mt-16 rounded-radius-l border border-color-300 bg-color-50 p-16">
-          <Spin spinning={loading || actionLoading}>
+          {aggregateBill.candidateRows.length > K_SIZE_0 && (
+            <Flex justify="space-between" align="center" gap={8} className="mb-12 min-h-32">
+              <TextBase
+                classNames="body3 !text-color-700"
+                text="Tick đủ các kỳ con của kỳ tổng (đủ 30 ngày) rồi bấm Xuất theo kỳ tổng."
+              />
+              {aggregateBill.selectedCount > K_SIZE_0 && (
+                <ButtonBase
+                  type="primary"
+                  size={32}
+                  disabled={aggregateBill.exporting}
+                  classNames="whitespace-nowrap !px-12"
+                  customContent={
+                    <span className="flex items-center gap-8">
+                      <MergeCellsOutlined />
+                      Xuất theo kỳ tổng ({aggregateBill.selectedCount})
+                    </span>
+                  }
+                  onClick={aggregateBill.onExportSelected}
+                />
+              )}
+            </Flex>
+          )}
+          <Spin
+            spinning={loading || actionLoading || aggregateBill.loading || aggregateBill.exporting}
+          >
             <AppTable
               rootClassName="w-full"
               scroll={{ x: 'max-content' }}
-              dataSource={bills}
+              dataSource={[
+                ...aggregateBill.candidateRows,
+                ...bills.map((bill): NoticeRow => ({ ...bill, rowKey: `bill-${bill.id}` }))
+              ]}
               columns={columns}
-              rowKey={(record: any) => String(record.id)}
+              rowKey={(record: any) => record.rowKey}
               pagination={false}
+              // Ô tick chỉ có ở kỳ con của công tơ xuất tổng hợp; trang không có dòng nào như vậy thì
+              // bỏ hẳn cột tick.
+              rowSelection={
+                aggregateBill.candidateRows.length > K_SIZE_0
+                  ? {
+                      selectedRowKeys: aggregateBill.selectedKeys,
+                      hideSelectAll: true,
+                      onChange: (keys) => aggregateBill.onChangeSelection(keys.map(String)),
+                      getCheckboxProps: (record) => ({
+                        disabled: !(record as NoticeRow).candidate
+                      }),
+                      renderCell: (_checked, record, _index, node) =>
+                        (record as NoticeRow).candidate ? node : null
+                    }
+                  : undefined
+              }
             />
           </Spin>
           <AppPagination currentPage={currentPage} total={total} pagination={pagination} />
         </div>
       </section>
+
+      <ReadingDetailModal target={readingTarget} onClose={() => setReadingTarget(null)} />
 
       <Modal
         title="Tạo kỳ tính tiền mới"
