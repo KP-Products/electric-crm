@@ -114,6 +114,36 @@ export interface ExportBillNoticeRes {
 /** electric_bills.period_no của giấy báo tổng hợp theo kỳ tổng. */
 export const AGGREGATE_PERIOD_NO = 0;
 
+export interface AggregateCandidate {
+  meterNumber: string;
+  customerId?: number;
+  customerCode?: string;
+  customerName?: string;
+  address?: string;
+  voltageLevel?: string;
+  periodCode: string;
+  periodNos: number[];
+  periodFrom?: string;
+  periodTo?: string;
+  /** Lý do chưa xuất được; null = chọn được */
+  blocker?: string | null;
+}
+
+export interface AggregateCandidatesReq {
+  /** MM/YYYY; bỏ trống = mọi tháng */
+  periodCode?: string;
+}
+
+export interface AggregateCandidatesRes extends ResultBase<AggregateCandidate[]> {}
+
+export interface CreateAggregateBillsReq {
+  periodCode: string;
+  meterNumbers: string[];
+  vatRate?: number;
+}
+
+export interface CreateAggregateBillsRes extends ResultBase<BillResponse[]> {}
+
 export interface ExportHaApReq {
   periodId: number;
 }
