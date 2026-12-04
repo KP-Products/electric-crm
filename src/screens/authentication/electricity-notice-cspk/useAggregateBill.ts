@@ -105,7 +105,7 @@ export default function useAggregateBill(
   const onExport = useCallback(
     async (candidate: AggregateCandidate) => {
       if (candidate.blocker) {
-        showToast({ type: TYPE_TOAST.ERROR, content: candidate.blocker });
+        showToast({ type: TYPE_TOAST.WARNING, content: `Không xuất được: ${candidate.blocker}` });
         return;
       }
       setExportingKey(candidateKey(candidate));
