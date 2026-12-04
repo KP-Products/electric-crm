@@ -469,7 +469,7 @@ const ElectricityNoticeCspkScreen = () => {
           {aggregateBill.candidateRows.length > K_SIZE_0 && (
             <TextBase
               classNames="body3 mb-12 !text-color-700"
-              text="Các dòng “Chờ xuất tổng hợp” là công tơ xuất hóa đơn tổng hợp theo kỳ tổng đã ghi chỉ số. Bấm ⋮ ở cột Thao tác → “Xuất hóa đơn theo kỳ tổng” để gộp các kỳ nhỏ trong tháng thành 1 thông báo tiền điện. Các kỳ nhỏ phải phủ đủ từ ngày 1 đến ngày cuối tháng mới xuất được."
+              text="Các dòng “Chờ xuất tổng hợp” là công tơ xuất hóa đơn tổng hợp theo kỳ tổng đã ghi chỉ số. Bấm ⋮ ở cột Thao tác → “Xuất hóa đơn theo kỳ tổng” để gộp các kỳ nhỏ trong tháng thành 1 thông báo tiền điện. Các kỳ con phải liền ngày với nhau và nối tiếp kỳ trước (được vắt qua tháng) mới xuất được."
             />
           )}
           <Spin

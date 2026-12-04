@@ -41,17 +41,12 @@ dayjs.extend(customParseFormat);
 
 const requiredMark = <span className="text-error-600">{REQUIRED_MARK}</span>;
 
-const getPeriodBounds = (periodCode: string) => {
-  const monthYear = /^(\d{2})\/(\d{4})$/.exec(periodCode);
-  const yearMonth = /^KY-(\d{4})-(\d{2})$/.exec(periodCode);
-  const month = monthYear ? monthYear[1] : yearMonth?.[2];
-  const year = monthYear ? monthYear[2] : yearMonth?.[1];
-  const start = month && year ? dayjs(`${year}-${month}-01`, 'YYYY-MM-DD', true) : undefined;
-
-  return start?.isValid()
-    ? { start: start.startOf('month'), end: start.endOf('month') }
-    : undefined;
-};
+/**
+ * Kỳ ghi được vắt qua tháng (vd kỳ 10/2026 từ 20/09 đến 20/10) nhưng cả kỳ tổng dài tối đa 30 ngày
+ * (ngày cuối − ngày đầu). Ô ngày chỉ chặn 30 ngày cho chính kỳ đang nhập; BE kiểm thêm cả kỳ tổng
+ * (gộp các kỳ con đã có) và việc nối tiếp ngày cuối kỳ trước.
+ */
+const MAX_PERIOD_DAYS = 30;
 
 const formatNumber = (value?: number) => {
   if (value === undefined || value === null || !Number.isFinite(value)) return NULL_VALUE;
@@ -199,7 +194,6 @@ const ManualMeterReadingScreen = ({
     filterDraft.periodFrom !== filterApplied.periodFrom ||
     filterDraft.periodTo !== filterApplied.periodTo ||
     filterDraft.readingDate !== filterApplied.readingDate;
-  const periodBounds = getPeriodBounds(filterDraft.periodCode);
   const periodFromDate = filterDraft.periodFrom
     ? dayjs(filterDraft.periodFrom, API_DATE_INPUT_FORMATS)
     : undefined;
@@ -337,10 +331,9 @@ const ManualMeterReadingScreen = ({
               format={FORMAT_DATE_PARAMS}
               disabledDate={(date) =>
                 Boolean(
-                  (periodBounds &&
-                    (date.isBefore(periodBounds.start, 'day') ||
-                      date.isAfter(periodBounds.end, 'day'))) ||
-                    (periodToDate?.isValid() && !date.isBefore(periodToDate, 'day'))
+                  periodToDate?.isValid() &&
+                    (!date.isBefore(periodToDate, 'day') ||
+                      periodToDate.diff(date, 'day') > MAX_PERIOD_DAYS)
                 )
               }
               onChange={(date) => {
@@ -361,10 +354,9 @@ const ManualMeterReadingScreen = ({
               format={FORMAT_DATE_PARAMS}
               disabledDate={(date) =>
                 Boolean(
-                  (periodBounds &&
-                    (date.isBefore(periodBounds.start, 'day') ||
-                      date.isAfter(periodBounds.end, 'day'))) ||
-                    (periodFromDate?.isValid() && !date.isAfter(periodFromDate, 'day'))
+                  periodFromDate?.isValid() &&
+                    (!date.isAfter(periodFromDate, 'day') ||
+                      date.diff(periodFromDate, 'day') > MAX_PERIOD_DAYS)
                 )
               }
               onChange={(date) => {
