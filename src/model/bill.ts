@@ -127,6 +127,19 @@ export interface AggregateCandidate {
   periodTo?: string;
   /** Lý do chưa xuất được; null = chọn được */
   blocker?: string | null;
+  /** Từng kỳ con của kỳ tổng (mỗi kỳ con 1 dòng trên màn giấy báo) */
+  periods?: AggregateSubPeriod[];
+}
+
+export interface AggregateSubPeriod {
+  /** Id kỳ ghi chỉ số */
+  id: number;
+  periodNo: number;
+  periodFrom?: string;
+  periodTo?: string;
+  /** DRAFT | SAVED | CONFIRMED | REJECTED */
+  status?: string;
+  billed?: boolean;
 }
 
 export interface AggregateCandidatesReq {

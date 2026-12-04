@@ -29,6 +29,7 @@ import { AGGREGATE_PERIOD_NO, Bill, BillDetailItem, BillPayStatus, BillStatus } 
 import { useCallback, useMemo, useState } from 'react';
 import { displayDateFromServer } from 'utils/date';
 import { formatNumberValueWithCommas } from 'utils/number-input';
+import ReadingDetailModal, { ReadingDetailTarget } from './ReadingDetailModal';
 import useAggregateBill, { NoticeRow } from './useAggregateBill';
 import useElectricityNoticeCspk from './useElectricityNoticeCspk';
 
@@ -78,12 +79,12 @@ const formatNumber = (value?: number | string) => {
 };
 
 /**
- * "11/2026", "11/2026 - Tổng hợp" (giấy báo gộp cả kỳ tổng) hoặc "11/2026 - Kỳ 1, 2" (dòng chờ
- * xuất tổng hợp).
+ * "11/2026", "11/2026 - Tổng hợp" (giấy báo gộp cả kỳ tổng) hoặc "11/2026 - Kỳ 1" (1 kỳ con đang
+ * chờ xuất tổng hợp).
  */
-const formatBillPeriod = (bill?: Partial<Bill> & Pick<NoticeRow, 'candidate'>) => {
+const formatBillPeriod = (bill?: Partial<Bill> & Pick<NoticeRow, 'subPeriod'>) => {
   if (!bill?.periodCode) return NULL_VALUE;
-  if (bill.candidate) return `${bill.periodCode} - Kỳ ${bill.candidate.periodNos.join(', ')}`;
+  if (bill.subPeriod) return `${bill.periodCode} - Kỳ ${bill.subPeriod.periodNo}`;
   return bill.periodNo === AGGREGATE_PERIOD_NO ? `${bill.periodCode} - Tổng hợp` : bill.periodCode;
 };
 
@@ -122,6 +123,23 @@ const ElectricityNoticeCspkScreen = () => {
   const [voltageLevel, setVoltageLevel] = useState('TRUNG_AP');
   const [vatRate, setVatRate] = useState('8');
   const [billToReject, setBillToReject] = useState<Bill | null>(null);
+  const [readingTarget, setReadingTarget] = useState<ReadingDetailTarget | null>(null);
+
+  // Dòng kỳ con: xem đúng kỳ đó; giấy báo tổng hợp: mọi kỳ con của kỳ tổng; giấy báo theo kỳ: kỳ của nó.
+  const onViewReadings = useCallback((row: NoticeRow) => {
+    if (!row.meterNumber || !row.periodCode) return;
+    const periodIds = row.subPeriod?.id
+      ? [row.subPeriod.id]
+      : row.periodNo !== AGGREGATE_PERIOD_NO && row.periodId
+        ? [row.periodId]
+        : undefined;
+    setReadingTarget({
+      title: `Chỉ số công tơ ${row.meterNumber} - ${formatBillPeriod(row)}`,
+      meterNumber: row.meterNumber,
+      periodCode: row.periodCode,
+      periodIds
+    });
+  }, []);
 
   const onConfirmReject = useCallback(async () => {
     if (!billToReject) return;
@@ -175,7 +193,33 @@ const ElectricityNoticeCspkScreen = () => {
         dataIndex: 'periodCode',
         key: 'periodCode',
         width: 180,
-        render: (_: string, row: NoticeRow) => formatBillPeriod(row)
+        render: (_: string, row: NoticeRow) =>
+          row.subPeriod?.periodFrom ? (
+            <div>
+              <div>{formatBillPeriod(row)}</div>
+              <div className="text-12 text-color-600">
+                {displayDateFromServer(row.subPeriod.periodFrom)} -{' '}
+                {displayDateFromServer(row.subPeriod.periodTo || '')}
+              </div>
+            </div>
+          ) : (
+            formatBillPeriod(row)
+          )
+      },
+      {
+        title: 'Chi tiết chỉ số',
+        key: 'readings',
+        width: 130,
+        align: 'center',
+        render: (_: unknown, row: NoticeRow) => (
+          <button
+            type="button"
+            className="cursor-pointer font-semibold text-link-600 hover:underline"
+            onClick={() => onViewReadings(row)}
+          >
+            Xem
+          </button>
+        )
       },
       {
         title: 'Số công tơ',
@@ -237,8 +281,17 @@ const ElectricityNoticeCspkScreen = () => {
         width: 165,
         render: (status: BillStatus, row: NoticeRow) => {
           if (row.candidate) {
+            // Lý do chặn dài -> để trong tooltip, nhãn ngắn giữ dòng thấp như các dòng khác.
             return row.candidate.blocker ? (
-              <span className="text-12 text-error-600">{row.candidate.blocker}</span>
+              <Tooltip title={row.candidate.blocker}>
+                <span>
+                  <Status
+                    type={TYPE_STATUS.ERROR}
+                    kind={KIND_STATUS.SECONDARY}
+                    content="Chưa xuất được"
+                  />
+                </span>
+              </Tooltip>
             ) : (
               <Status
                 type={TYPE_STATUS.PENDING}
@@ -269,30 +322,7 @@ const ElectricityNoticeCspkScreen = () => {
         align: 'center',
         render: (_: unknown, bill: Bill & NoticeRow) =>
           bill.candidate ? (
-            <Flex justify="center">
-              <Dropdown
-                trigger={['click']}
-                disabled={aggregateBill.exporting}
-                menu={{
-                  items: [
-                    {
-                      key: 'export-aggregate',
-                      icon: <MergeCellsOutlined className="text-primary-600" />,
-                      label: 'Xuất hóa đơn theo kỳ tổng',
-                      onClick: () => bill.candidate && aggregateBill.onExport(bill.candidate)
-                    }
-                  ]
-                }}
-              >
-                <button
-                  type="button"
-                  className="cursor-pointer rounded px-8 py-4 text-color-700 hover:bg-color-100 hover:text-primary-600"
-                  aria-label="Mở thao tác xuất theo kỳ tổng"
-                >
-                  <MoreOutlined />
-                </button>
-              </Dropdown>
-            </Flex>
+            NULL_VALUE
           ) : (
             <Flex justify="center">
               <Dropdown
@@ -359,16 +389,7 @@ const ElectricityNoticeCspkScreen = () => {
           )
       }
     ],
-    [
-      aggregateBill,
-      bills,
-      currentPage,
-      onConfirmBill,
-      onExportHaAp,
-      onExportNotice,
-      onOpenDetail,
-      onRejectBill
-    ]
+    [bills, currentPage, onConfirmBill, onExportHaAp, onExportNotice, onOpenDetail, onViewReadings]
   );
 
   const breadcrumbList = [
@@ -467,10 +488,27 @@ const ElectricityNoticeCspkScreen = () => {
 
         <div className="mt-16 rounded-radius-l border border-color-300 bg-color-50 p-16">
           {aggregateBill.candidateRows.length > K_SIZE_0 && (
-            <TextBase
-              classNames="body3 mb-12 !text-color-700"
-              text="Các dòng “Chờ xuất tổng hợp” là công tơ xuất hóa đơn tổng hợp theo kỳ tổng đã ghi chỉ số. Bấm ⋮ ở cột Thao tác → “Xuất hóa đơn theo kỳ tổng” để gộp các kỳ nhỏ trong tháng thành 1 thông báo tiền điện. Các kỳ con phải liền ngày với nhau và nối tiếp kỳ trước (được vắt qua tháng) mới xuất được."
-            />
+            <Flex justify="space-between" align="center" gap={8} className="mb-12 min-h-32">
+              <TextBase
+                classNames="body3 !text-color-700"
+                text="Tick đủ các kỳ con của kỳ tổng rồi bấm Xuất theo kỳ tổng."
+              />
+              {aggregateBill.selectedCount > K_SIZE_0 && (
+                <ButtonBase
+                  type="primary"
+                  size={32}
+                  disabled={aggregateBill.exporting}
+                  classNames="whitespace-nowrap !px-12"
+                  customContent={
+                    <span className="flex items-center gap-8">
+                      <MergeCellsOutlined />
+                      Xuất theo kỳ tổng ({aggregateBill.selectedCount})
+                    </span>
+                  }
+                  onClick={aggregateBill.onExportSelected}
+                />
+              )}
+            </Flex>
           )}
           <Spin
             spinning={loading || actionLoading || aggregateBill.loading || aggregateBill.exporting}
@@ -485,11 +523,29 @@ const ElectricityNoticeCspkScreen = () => {
               columns={columns}
               rowKey={(record: any) => record.rowKey}
               pagination={false}
+              // Ô tick chỉ có ở kỳ con của công tơ xuất tổng hợp; trang không có dòng nào như vậy thì
+              // bỏ hẳn cột tick.
+              rowSelection={
+                aggregateBill.candidateRows.length > K_SIZE_0
+                  ? {
+                      selectedRowKeys: aggregateBill.selectedKeys,
+                      hideSelectAll: true,
+                      onChange: (keys) => aggregateBill.onChangeSelection(keys.map(String)),
+                      getCheckboxProps: (record) => ({
+                        disabled: !(record as NoticeRow).candidate
+                      }),
+                      renderCell: (_checked, record, _index, node) =>
+                        (record as NoticeRow).candidate ? node : null
+                    }
+                  : undefined
+              }
             />
           </Spin>
           <AppPagination currentPage={currentPage} total={total} pagination={pagination} />
         </div>
       </section>
+
+      <ReadingDetailModal target={readingTarget} onClose={() => setReadingTarget(null)} />
 
       <Modal
         title="Tạo kỳ tính tiền mới"
