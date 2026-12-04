@@ -15,6 +15,8 @@ export interface Bill {
   address?: string;
   meterNumber?: string;
   periodCode?: string;
+  /** Kỳ nhỏ trong tháng; 0 = giấy báo tổng hợp cả kỳ tổng. */
+  periodNo?: number;
   totalKwh?: number;
   amountBeforeVat?: number;
   vatAmount?: number;
@@ -108,6 +110,9 @@ export interface ExportBillNoticeRes {
   detailMessage?: string;
   message?: string;
 }
+
+/** electric_bills.period_no của giấy báo tổng hợp theo kỳ tổng. */
+export const AGGREGATE_PERIOD_NO = 0;
 
 export interface ExportHaApReq {
   periodId: number;

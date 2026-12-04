@@ -47,7 +47,9 @@ const meterLineSchema = z.object({
     .min(K_SIZE_1, { message: 'Chọn ngày lắp đặt' })
     .refine((value) => !value || isValidContractDate(value), {
       message: 'Ngày lắp đặt không hợp lệ'
-    })
+    }),
+  voltageLevel: z.string().trim().min(K_SIZE_1, { message: 'Chọn mức điện áp' }),
+  invoiceMode: z.string().trim().min(K_SIZE_1, { message: 'Chọn kiểu xuất hóa đơn' })
 });
 
 const contractSchema = z
@@ -207,18 +209,24 @@ export default function useContractForm({ isEditMode }: UseContractFormProps) {
     };
   }, [editingContractId, selectedCustomerId, meterRetry]);
 
-  const feederOptions = useMemo(
-    () => {
-      const uniqueFeeders = new Map<string, { value: string; label: string }>();
-      feeders.forEach((feeder) => {
-        const value = feeder.feederId || feeder.meterId;
-        const label = feeder.feederName || feeder.feederCode || feeder.meterCode || value;
-        if (value && !uniqueFeeders.has(value)) uniqueFeeders.set(value, { value, label });
-      });
-      return Array.from(uniqueFeeders.values());
-    },
-    [feeders]
-  );
+  const feederOptions = useMemo(() => {
+    const uniqueFeeders = new Map<string, { value: string; label: string }>();
+    feeders.forEach((feeder) => {
+      const value = feeder.feederId || feeder.meterId;
+      if (!value) return;
+      // API trả cả công tơ lộ lẫn công tơ con (feederId = lộ, không kèm tên lộ): nhãn phải lấy từ
+      // chính công tơ lộ, không lấy mã công tơ con gặp trước.
+      const isFeederItself = !feeder.feederId || feeder.feederId === feeder.meterId;
+      const label =
+        feeder.feederName ||
+        feeder.feederCode ||
+        (isFeederItself ? feeder.meterCode : undefined) ||
+        value;
+      const current = uniqueFeeders.get(value);
+      if (!current || current.label === value) uniqueFeeders.set(value, { value, label });
+    });
+    return Array.from(uniqueFeeders.values());
+  }, [feeders]);
   const meterById = useMemo(() => {
     const map = new Map<string, AvailableMeter>();
     availableMeters.forEach((meter) => map.set(meter.meterId, meter));
@@ -253,6 +261,10 @@ export default function useContractForm({ isEditMode }: UseContractFormProps) {
       const date =
         formatContractDate(meter.installationDate) || form.getValues('effectiveDate') || '';
       form.setValue(`meters.${index}.installationDate`, date, {
+        shouldValidate: true,
+        shouldDirty: true
+      });
+      form.setValue(`meters.${index}.voltageLevel`, meter.voltageLevel || '', {
         shouldValidate: true,
         shouldDirty: true
       });

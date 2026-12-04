@@ -24,7 +24,7 @@ import { TYPE_TOAST } from 'components/toast/type';
 import { ROUTES } from 'config/routes';
 import dayjs from 'dayjs';
 import PageWithBreadcrumb from 'layout/AppLayout/PageWithBreadcumb';
-import { Bill, BillDetailItem, BillPayStatus, BillStatus } from 'model/bill';
+import { AGGREGATE_PERIOD_NO, Bill, BillDetailItem, BillPayStatus, BillStatus } from 'model/bill';
 import { useCallback, useMemo, useState } from 'react';
 import { displayDateFromServer } from 'utils/date';
 import { formatNumberValueWithCommas } from 'utils/number-input';
@@ -73,6 +73,16 @@ const formatNumber = (value?: number | string) => {
   if (value === undefined || value === null || value === '') return NULL_VALUE;
   const numberValue = Number(value);
   return Number.isFinite(numberValue) ? formatNumberValueWithCommas(numberValue) : String(value);
+};
+
+/**
+ * "11/2026 - Kỳ 2" (thông báo theo kỳ ghi chỉ số) hoặc "11/2026 - Tổng hợp" (giấy báo gộp cả kỳ
+ * tổng đã lập trước đây).
+ */
+const formatBillPeriod = (bill?: Partial<Bill>) => {
+  if (!bill?.periodCode) return NULL_VALUE;
+  if (bill.periodNo === AGGREGATE_PERIOD_NO) return `${bill.periodCode} - Tổng hợp`;
+  return bill.periodNo ? `${bill.periodCode} - Kỳ ${bill.periodNo}` : bill.periodCode;
 };
 
 const formatMoney = (value?: number) =>
@@ -155,8 +165,8 @@ const ElectricityNoticeCspkScreen = () => {
         title: 'Kỳ tính tiền',
         dataIndex: 'periodCode',
         key: 'periodCode',
-        width: 130,
-        render: (value: string) => value || NULL_VALUE
+        width: 180,
+        render: (_: string, row: Bill) => formatBillPeriod(row)
       },
       {
         title: 'Số công tơ',
@@ -248,7 +258,8 @@ const ElectricityNoticeCspkScreen = () => {
                     label: 'Xem chi tiết hóa đơn',
                     onClick: () => onOpenDetail(bill)
                   },
-                  ...(bill.status !== 'CONFIRMED'
+                  // Giấy báo đã từ chối không duyệt thẳng được: lưu lại số liệu rồi lập lại.
+                  ...(bill.status !== 'CONFIRMED' && bill.status !== 'REJECTED'
                     ? [
                         {
                           key: 'confirm',
@@ -489,7 +500,8 @@ const ElectricityNoticeCspkScreen = () => {
         }
       >
         <p>
-          Bạn có chắc chắn muốn từ chối hóa đơn của Khách hàng <b>{billToReject?.customerName}</b> Kỳ <b>{billToReject?.periodCode}</b>?
+          Bạn có chắc chắn muốn từ chối hóa đơn của Khách hàng <b>{billToReject?.customerName}</b>{' '}
+          Kỳ <b>{billToReject?.periodCode}</b>?
         </p>
       </Modal>
 
@@ -503,7 +515,7 @@ const ElectricityNoticeCspkScreen = () => {
         <div className="mb-16 grid grid-cols-3 gap-12 mobile:grid-cols-1">
           <div>
             <TextBase classNames="caption1 !text-color-700" text="Kỳ tính tiền" />
-            <b>{detail?.bill?.periodCode || NULL_VALUE}</b>
+            <b>{formatBillPeriod(detail?.bill)}</b>
           </div>
           <div>
             <TextBase classNames="caption1 !text-color-700" text="Ngày thông báo" />

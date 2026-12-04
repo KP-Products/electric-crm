@@ -15,7 +15,7 @@ import { TextBase } from 'components/text';
 import { AppTextFieldControl } from 'components/text-field';
 import { ROUTES } from 'config/routes';
 import PageWithBreadcrumb from 'layout/AppLayout/PageWithBreadcumb';
-import { CONTRACT_STATUS_OPTIONS } from '../utils';
+import { CONTRACT_STATUS_OPTIONS, CONTRACT_VOLTAGE_OPTIONS, INVOICE_MODE_OPTIONS } from '../utils';
 import useContractForm from '../hooks/useContractForm';
 
 const requiredMark = <span className="text-error-600">{REQUIRED_MARK}</span>;
@@ -300,12 +300,14 @@ const ContractFormContent = ({ isEditMode }: ManageContractFormProps) => {
                 )}
                 {feederLoading && <div className="mb-12 text-14">Đang tải danh sách lộ...</div>}
                 <div className="overflow-x-auto">
-                  <div className="min-w-[760px]">
-                    <div className="grid grid-cols-[56px_1.4fr_1fr_1fr_56px] gap-12 rounded-t-radius-m bg-color-100 p-12 text-14 font-semibold text-color-700">
+                  <div className="min-w-[1080px]">
+                    <div className="grid grid-cols-[56px_1.4fr_1fr_1fr_1fr_1.3fr_56px] gap-12 rounded-t-radius-m bg-color-100 p-12 text-14 font-semibold text-color-700">
                       <div>STT</div>
                       <div>Công tơ {requiredMark}</div>
                       <div>Lộ {requiredMark}</div>
                       <div>Ngày lắp đặt {requiredMark}</div>
+                      <div>Mức điện áp {requiredMark}</div>
+                      <div>Xuất hóa đơn {requiredMark}</div>
                       <div />
                     </div>
                     {meterLineFields.map((field, index) => {
@@ -313,7 +315,7 @@ const ContractFormContent = ({ isEditMode }: ManageContractFormProps) => {
                       return (
                         <div
                           key={field.id}
-                          className="grid grid-cols-[56px_1.4fr_1fr_1fr_56px] items-start gap-12 border-b border-color-200 p-12"
+                          className="grid grid-cols-[56px_1.4fr_1fr_1fr_1fr_1.3fr_56px] items-start gap-12 border-b border-color-200 p-12"
                         >
                           <div className="pt-12 text-14">{index + 1}</div>
                           <div>
@@ -344,6 +346,20 @@ const ContractFormContent = ({ isEditMode }: ManageContractFormProps) => {
                             backendFormat={dateApiFormat}
                             wrapperClassName="w-full"
                             datePickerClassName="w-full"
+                            control={control}
+                          />
+                          <AppSelectControl
+                            name={`meters.${index}.voltageLevel`}
+                            placeholder="Chọn mức điện áp"
+                            disabled={formLocked}
+                            options={CONTRACT_VOLTAGE_OPTIONS}
+                            control={control}
+                          />
+                          <AppSelectControl
+                            name={`meters.${index}.invoiceMode`}
+                            placeholder="Chọn kiểu xuất"
+                            disabled={formLocked}
+                            options={INVOICE_MODE_OPTIONS}
                             control={control}
                           />
                           <Tooltip title="Xoá">
