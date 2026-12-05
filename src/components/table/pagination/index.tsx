@@ -36,7 +36,7 @@ const AppPagination = ({ currentPage, total, pagination, className = '' }: Props
         }}
         classNames={'body2 !text-color-700 justify-self-start mobile:justify-self-center'}
       />
-      <Pagination className="justify-self-center" {...pagination} />
+      <Pagination className="justify-self-center" total={total} {...pagination} />
     </div>
   );
 };

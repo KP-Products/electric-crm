@@ -196,7 +196,8 @@ export default function MasterDeviceCatalogScreen() {
         key: 'index',
         width: K_SIZE_80,
         align: 'center',
-        render: (_: unknown, __: any, index: number) => index + K_SIZE_1
+        render: (_: unknown, __: any, index: number) =>
+          (page - K_SIZE_1) * DEVICE_PAGE_SIZE + index + K_SIZE_1
       },
       {
         title: 'Tên thiết bị',
@@ -252,7 +253,7 @@ export default function MasterDeviceCatalogScreen() {
         )
       }
     ],
-    [openEdit]
+    [openEdit, page]
   );
   return (
     <PageWithBreadcrumb breadcrumbList={breadcrumbs}>
