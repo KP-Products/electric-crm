@@ -204,14 +204,15 @@ const MeterFormContent = (props: ManageMeterFormProps) => {
                 <div className="mb-8 text-14 font-medium">Chỉ số đầu {requiredMark}</div>
                 <div className="overflow-hidden rounded-radius-m border border-color-300">
                   <div className="grid grid-cols-[1fr_2fr] bg-color-200 p-8 text-14 font-medium">
-                    <span>Khung giờ</span>
+                    <span>Loại chỉ số</span>
                     <span>Chỉ số</span>
                   </div>
                   {(
                     [
                       { name: 'initialReading', label: 'Giờ bình thường' },
                       { name: 'initialReadingCd', label: 'Cao điểm' },
-                      { name: 'initialReadingTd', label: 'Thấp điểm' }
+                      { name: 'initialReadingTd', label: 'Thấp điểm' },
+                      { name: 'initialReadingReactive', label: 'Vô công' }
                     ] as const
                   ).map((row) => (
                     <div

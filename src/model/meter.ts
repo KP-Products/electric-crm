@@ -25,6 +25,7 @@ export interface Meter {
   initialReading?: number;
   initialReadingCd?: number;
   initialReadingTd?: number;
+  initialReadingReactive?: number;
   status: string;
   createdAt?: string;
   createdBy?: string;
@@ -102,6 +103,7 @@ export interface AddMeterReq {
   initialReading?: number;
   initialReadingCd?: number;
   initialReadingTd?: number;
+  initialReadingReactive?: number;
   status: string;
   meterType?: string;
 }
