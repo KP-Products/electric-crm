@@ -1,7 +1,7 @@
 'use client';
-import { MenuOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ArrowRightOutlined } from '@ant-design/icons';
 import { K_SIZE_254, K_SIZE_40 } from '@constant';
-import { Drawer, Dropdown } from 'antd';
+import { Button, Drawer, Dropdown } from 'antd';
 import { IconSvgLocal } from 'components/icon-vec-local';
 import NavigationMenu from 'layout/AppLayout/components/NavigationMenu';
 import useUserMenu from 'layout/AppLayout/components/UserMenu/useUserMenu';
@@ -20,13 +20,17 @@ const Header = () => {
   }, [pathname]);
 
   return (
-    <div className="hidden items-center justify-between border-b border-color-300 bg-color-50 px-24 py-12 tablet:flex mobile:px-12">
-      <div
-        className="flex size-40 cursor-pointer items-center justify-center"
+    <div className="flex items-center justify-between border-b border-color-300 bg-color-50 px-24 py-12 mobile:px-12">
+      <Button
+        type="text"
+        shape="circle"
+        className="!bg-color-200"
+        icon={<ArrowRightOutlined />}
+        aria-label="Mở menu"
+        aria-expanded={open}
+        aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-      >
-        <MenuOutlined className="text-20" />
-      </div>
+      />
       <Dropdown
         menu={{ items: userMenuItems, onClick: onUserMenuClick }}
         trigger={['click']}
@@ -40,6 +44,18 @@ const Header = () => {
         open={open}
         placement={'left'}
         closable={false}
+        title={
+          <div className="flex justify-end">
+            <Button
+              type="text"
+              shape="circle"
+              className="!bg-color-200"
+              icon={<ArrowLeftOutlined />}
+              aria-label="Đóng menu"
+              onClick={() => setOpen(false)}
+            />
+          </div>
+        }
         onClose={() => setOpen(false)}
         width={K_SIZE_254}
         classNames={{ body: '!p-0 !bg-color-200' }}

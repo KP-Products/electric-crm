@@ -160,7 +160,7 @@ const MeasuringDeviceFormScreen = (props: MeasuringDeviceFormProps) => {
             />
           </div>
           {!isView && (
-            <div className="fixed bottom-0 left-[254px] right-0 z-[9] bg-color-50 tablet:left-0">
+            <div className="fixed bottom-0 left-[var(--sidebar-width,0px)] right-0 z-[9] bg-color-50">
               <div className="flex justify-end gap-16 px-24 py-16">
                 <ButtonBase type="ghost" customContent="Hủy" onClick={onBack} />
                 <ButtonBase
