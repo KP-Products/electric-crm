@@ -47,7 +47,7 @@ const LayoutListPage = ({
       <Divider className={'my-16'} />
       {children}
       {contentBottom && (
-        <div className="fixed bottom-0 left-[254px] right-0 z-10 tablet:left-0">
+        <div className="fixed bottom-0 left-[var(--sidebar-width,0px)] right-0 z-10">
           <div className="bg-color-50 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
             <div className="flex justify-end gap-16 py-16 pr-24">{contentBottom}</div>
           </div>

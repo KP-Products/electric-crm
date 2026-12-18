@@ -12,12 +12,15 @@ export interface MeterSearchForReadingReq extends PaginationReq {
 export interface MeterSearchForReadingRow {
   meterId: string;
   meterCode: string;
+  serialNo?: string;
   voltageLevel?: string;
   multiplier?: number;
   meterType?: string;
   customerId?: number;
   customerCode?: string;
   customerName?: string;
+  customerAddress?: string;
+  address?: string;
   status?: string;
   inputStatus?: string;
 }
@@ -134,15 +137,11 @@ export interface PrepareReadingRes extends ResultBase<PrepareReadingData> {}
 
 export interface CreateReadingPeriodReq {
   meterNumber: string;
-  /** Id/mã khách hàng, hoặc mã công tơ tổng khi công tơ không gắn khách hàng (nhập theo lộ) */
   customerId: number | string;
-  periodCode: string;
-  periodNo: number;
-  periodFrom: string;
-  periodTo: string;
   readingDate: string;
   saveMode?: ReadingPeriodSaveMode;
-  readings?: ReadingItem[];
+  readings: Pick<ReadingItem, 'tou' | 'newIndex'>[];
+  activeEnergyIndex: number;
   reactiveEnergyIndex?: number;
   note?: string;
 }
@@ -166,8 +165,9 @@ export interface UpdateReadingPeriodReq {
   periodFrom?: string;
   periodTo?: string;
   readingDate?: string;
-  readings?: ReadingItem[] | null;
-  reactiveEnergyIndex?: number;
+  readings?: (Pick<ReadingItem, 'tou' | 'newIndex'> & Partial<ReadingItem>)[] | null;
+  activeEnergyIndex?: number;
+  reactiveEnergyIndex?: number | null;
   note?: string;
 }
 

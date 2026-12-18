@@ -80,6 +80,7 @@ export const meterSchema = (t: TypedT) => {
         ),
       initialReadingCd: readingSchema,
       initialReadingTd: readingSchema,
+      initialReadingReactive: readingSchema,
       voltageLevel: optionalString,
       meterType: optionalString,
       parentId: optionalString,
@@ -150,6 +151,7 @@ const defaultMeterFormValues: MeterForm = {
   initialReading: '0',
   initialReadingCd: '0',
   initialReadingTd: '0',
+  initialReadingReactive: '0',
   multiplierEffectiveFrom: ''
 };
 
@@ -221,6 +223,7 @@ export default function useManageMeterForm({ isAddMode, isView }: ManageMeterFor
           : '1',
       initialReadingCd: toDecimalInputValue(meter.initialReadingCd ?? 0),
       initialReadingTd: toDecimalInputValue(meter.initialReadingTd ?? 0),
+      initialReadingReactive: toDecimalInputValue(meter.initialReadingReactive ?? 0),
       multiplierEffectiveFrom: '',
       initialReading:
         meter.initialReading !== undefined && meter.initialReading !== null
@@ -311,6 +314,7 @@ export default function useManageMeterForm({ isAddMode, isView }: ManageMeterFor
       initialReading: parseNumberInput(data.initialReading),
       initialReadingCd: parseNumberInput(data.initialReadingCd),
       initialReadingTd: parseNumberInput(data.initialReadingTd),
+      initialReadingReactive: parseNumberInput(data.initialReadingReactive),
       multiplierEffectiveFrom: normalizeDateToApi(data.multiplierEffectiveFrom)
     };
 

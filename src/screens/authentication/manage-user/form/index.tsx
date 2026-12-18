@@ -185,7 +185,7 @@ const ManageUserForm = (props: ManageUserFormProps) => {
         <PermissionTableView form={userForm as any} isView />
         {!isView && (
           //  eslint-disable-next-line tailwindcss/no-contradicting-classname
-          <div className="fixed bottom-0 left-[254px] right-0 z-[9] bg-color-50 shadow-up-m shadow-[rgb(var(--color-black)/0.05)] tablet:left-0">
+          <div className="fixed bottom-0 left-[var(--sidebar-width,0px)] right-0 z-[9] bg-color-50 shadow-up-m shadow-[rgb(var(--color-black)/0.05)]">
             <div className="flex justify-end gap-16 px-24 py-16">
               <ButtonBase
                 classNames="app-common-btn flex justify-center items-center mobile:flex-1"

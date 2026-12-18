@@ -1,4 +1,5 @@
-.ant-menu-inline {
+.ant-menu-inline,
+.ant-menu-inline-collapsed {
   background-color: theme('colors.color.200');
   color: theme('colors.color.900');
   border-inline-end: none !important;
@@ -47,4 +48,22 @@
 .ant-menu.navigation-menu .ant-menu-submenu-open .ant-menu-submenu-title,
 .ant-menu.navigation-menu .ant-menu-submenu-selected .ant-menu-submenu-title {
   color: theme('colors.color.900');
+}
+.ant-menu.navigation-menu.ant-menu-inline-collapsed {
+  width: 100%;
+
+  > .ant-menu-submenu > .ant-menu-submenu-title {
+    display: flex;
+    justify-content: center;
+    padding-inline: 0;
+
+    > .ant-menu-title-content {
+      position: absolute;
+    }
+  }
+
+  > .ant-menu-submenu-selected > .ant-menu-submenu-title {
+    background-color: theme('colors.color.50');
+    box-shadow: inset -3px 0 theme('colors.primary.500');
+  }
 }

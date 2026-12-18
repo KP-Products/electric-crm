@@ -17,7 +17,9 @@ import {
   SettingOutlined,
   SwapOutlined,
   TeamOutlined,
-  UsergroupAddOutlined
+  ToolOutlined,
+  UsergroupAddOutlined,
+  WalletOutlined
 } from '@ant-design/icons';
 import { Menu } from 'antd';
 import { ItemType } from 'antd/es/menu/interface';
@@ -48,7 +50,13 @@ export const MENU_GROUP_KEYS = {
   REPORT: '9'
 };
 
-const NavigationMenu = () => {
+const NavigationMenu = ({
+  collapsed = false,
+  showUserMenu = false
+}: {
+  collapsed?: boolean;
+  showUserMenu?: boolean;
+}) => {
   const { t } = useAppTranslation();
   const router = useRouter();
   const pathname = usePathname();
@@ -123,7 +131,7 @@ const NavigationMenu = () => {
       {
         key: MENU_GROUP_KEYS.CONTRACT,
         label: 'Hợp đồng',
-        icon: <SettingOutlined />,
+        icon: <AuditOutlined />,
         children: [
           {
             key: ROUTES.MANAGE_CUSTOMER,
@@ -165,7 +173,7 @@ const NavigationMenu = () => {
       {
         key: MENU_GROUP_KEYS.DEVICE,
         label: 'Thiết bị',
-        icon: <SettingOutlined />,
+        icon: <ToolOutlined />,
         children: [
           {
             key: ROUTES.METER_MANAGEMENT,
@@ -269,7 +277,7 @@ const NavigationMenu = () => {
       {
         key: MENU_GROUP_KEYS.DEBT,
         label: 'Công nợ',
-        icon: <FileTextOutlined />,
+        icon: <WalletOutlined />,
         children: [
           {
             key: ROUTES.PAYMENT_STATEMENT,
@@ -382,7 +390,7 @@ const NavigationMenu = () => {
   }, [menuRouteKeys, pathname]);
 
   return (
-    <div className="flex h-full w-[254px] flex-col">
+    <div className="flex size-full flex-col">
       <div>
         {/*<IconSvgLocal*/}
         {/*  height={K_SIZE_44}*/}
@@ -391,19 +399,27 @@ const NavigationMenu = () => {
         {/*  classNames="cursor-pointer mx-24 my-16"*/}
         {/*  onClick={() => router.push(ROUTES.ROOT)}*/}
         {/*/>*/}
-        <TextBase preset="h4" text={'⚡️ CRM Điện'} classNames={'text-center my-[34px]'} />
+        <TextBase
+          preset="h4"
+          text={collapsed ? '⚡️' : '⚡️ CRM Điện'}
+          classNames={'text-center my-[34px]'}
+        />
       </div>
       <Menu
         mode="inline"
+        inlineCollapsed={collapsed}
+        triggerSubMenuAction={collapsed ? 'click' : 'hover'}
         items={menuItems}
         onClick={handleClickMenuItem}
         selectedKeys={selectedMenuKey ? [selectedMenuKey] : []}
-        openKeys={selectedOpenKeys}
-        onOpenChange={(keys) => dispatch(appActions.setSelectedOpenKeys(keys))}
+        openKeys={collapsed ? undefined : selectedOpenKeys}
+        onOpenChange={
+          collapsed ? undefined : (keys) => dispatch(appActions.setSelectedOpenKeys(keys))
+        }
         // eslint-disable-next-line tailwindcss/no-custom-classname
         className="navigation-menu"
       />
-      <UserMenu />
+      {showUserMenu && <UserMenu collapsed={collapsed} />}
     </div>
   );
 };
