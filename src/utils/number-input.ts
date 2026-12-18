@@ -160,11 +160,19 @@ export const formatDecimalInputWithCommas = (value?: string | number | null) => 
 
   const decimalIndex = input.lastIndexOf(',');
   const integerPart = decimalIndex < 0 ? input : input.slice(0, decimalIndex);
-  const decimalPart = decimalIndex < 0 ? undefined : input.slice(decimalIndex + 1).replace(/,/g, '');
+  const decimalPart =
+    decimalIndex < 0 ? undefined : input.slice(decimalIndex + 1).replace(/,/g, '');
   const digits = normalizeIntegerDigits(integerPart.replace(/\D/g, '')) || '0';
   return `${formatIntegerPart(digits)}${
     decimalPart !== undefined ? `${DECIMAL_SEPARATOR}${decimalPart}` : ''
   }`;
+};
+
+export const parseVietnameseDecimalInput = (value: string) => {
+  if (!/^\d+(?:\.\d{3})*(?:,\d*)?$/.test(value)) return undefined;
+
+  const parsed = Number(value.replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(parsed) ? parsed : undefined;
 };
 
 export const formatNumberValueWithCommas = (

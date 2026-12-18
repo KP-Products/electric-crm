@@ -11,7 +11,6 @@ import {
   MeterReading,
   MeterSearchForReadingRow,
   PrepareReadingRow,
-  ReadingItem,
   ReadingPeriodDetail,
   ReadingPeriodSaveMode,
   ReadingPeriodStatus,
@@ -25,8 +24,12 @@ import evnReadingBatchServices from 'services/evn-reading-batch-services';
 import manualMeterReadingServices from 'services/manual-meter-reading-services';
 import meterServices from 'services/meter-services';
 import { METER_TYPE } from '../meter-management/utils/constant';
-import { FORMAT_DATE_API } from 'utils/date';
-import { parseFormattedNumber, toDecimalInputValue } from 'utils/number-input';
+import { FORMAT_DATE_API, normalizeDateToApi } from 'utils/date';
+import {
+  parseFormattedNumber,
+  parseVietnameseDecimalInput,
+  toDecimalInputValue
+} from 'utils/number-input';
 import { getUploadFileSizeError, isValidUploadFileSize } from 'utils/upload';
 
 dayjs.extend(customParseFormat);
@@ -259,10 +262,10 @@ const mapMeterSearchRowToManualMeter = (row: MeterSearchForReadingRow): ManualRe
     id: row.meterId || meterCode,
     customerId: row.customerId,
     meterCode,
-    serialNo: meterCode,
+    serialNo: row.serialNo || meterCode,
     customerCode: row.customerCode || '',
     customerName: row.customerName || '',
-    address: '',
+    address: row.customerAddress || row.address || '',
     voltageLevel: row.voltageLevel,
     meterType: row.meterType,
     multiplier,
@@ -335,15 +338,15 @@ const mapPeriodDetailToMeter = (
   return {
     ...meter,
     periodId: period.id,
-    customerId: period.customerId || meter.customerId,
+    customerId: period.customerId ?? meter.customerId,
     meterCode: period.meterNumber || meter.meterCode,
-    serialNo: period.meterNumber || meter.serialNo,
+    customerCode: period.customerCode || meter.customerCode,
+    customerName: period.customerName || meter.customerName,
+    address: period.customerAddress || meter.address,
     status: period.status ? getManualReadingStatus(period.status) : meter.status,
     registers: mapReadingsToRegisters(detail?.readings, meter.multiplier),
-    reactiveIndex:
-      period.reactiveEnergyIndex === undefined || period.reactiveEnergyIndex === null
-        ? meter.reactiveIndex
-        : toDecimalInputValue(period.reactiveEnergyIndex),
+    reactiveIndex: toDecimalInputValue(period.reactiveEnergyIndex),
+    note: period.note ?? '',
     uploadedPhotos: nextPhotos,
     pendingPhotos: []
   };
@@ -359,6 +362,7 @@ const mapPreparedToNewPeriodMeter = (
     status: 'NOT_ENTERED',
     registers: mapPreparedRowsToRegisters(rows, meter.multiplier),
     reactiveIndex: '',
+    note: '',
     uploadedPhotos: [],
     pendingPhotos: []
   };
@@ -389,15 +393,6 @@ const getPeriodDateRange = (periodCode: string) => {
   };
 };
 
-const getCustomerIdForRequest = (meter: ManualReadingMeter) => {
-  if (meter.customerId !== undefined && meter.customerId !== null) {
-    return meter.customerId;
-  }
-
-  // Công tơ tổng/lộ (nhập theo lộ) không gắn khách hàng: API nhận "mã khách hàng hoặc công tơ tổng".
-  return meter.meterCode || undefined;
-};
-
 const getManualReadingStatus = (status?: string): ManualReadingStatus => {
   switch (status?.toUpperCase()) {
     case 'CONFIRMED':
@@ -416,20 +411,6 @@ const getManualReadingStatus = (status?: string): ManualReadingStatus => {
       return 'NOT_ENTERED';
   }
 };
-
-const buildReadingItems = (meter: ManualReadingMeter): ReadingItem[] =>
-  meter.registers.map((register) => {
-    const newIndex = toNumber(register.newIndex) || K_SIZE_0;
-    const energyRaw = newIndex - register.oldIndex;
-
-    return {
-      tou: register.tou || register.id,
-      oldIndex: register.oldIndex,
-      newIndex,
-      energyRaw,
-      energyAdjusted: energyRaw * register.multiplier
-    };
-  });
 
 const updateMeter = (
   meters: ManualReadingMeter[],
@@ -494,6 +475,27 @@ export const getMeterReadingMetrics = (meter?: ManualReadingMeter) => {
   };
 };
 
+const getManualReadingValues = (meter?: ManualReadingMeter) => {
+  if (!meter) return undefined;
+
+  const readings = meter.registers.flatMap(({ tou, newIndex }) => {
+    const value = parseVietnameseDecimalInput(newIndex);
+    return value === undefined ? [] : [{ tou, newIndex: value }];
+  });
+  if (readings.length !== meter.registers.length) return undefined;
+
+  const values = meter.registers.map(({ newIndex }) => newIndex.replace(/\./g, '').split(','));
+  const scale = Math.max(...values.map(([, fraction = '']) => fraction.length));
+  const sum = values.reduce(
+    (total, [integer, fraction = '']) => total + BigInt(integer + fraction.padEnd(scale, '0')),
+    BigInt(0)
+  );
+  const activeEnergyIndex = Number(`${sum}e-${scale}`);
+  if (!Number.isFinite(activeEnergyIndex)) return undefined;
+
+  return { readings, activeEnergyIndex };
+};
+
 export interface ManualMeterReadingOptions {
   scope?: 'customer' | 'feeder';
   feederId?: string;
@@ -512,6 +514,8 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
   const objectUrlsRef = useRef<Set<string>>(new Set());
   const searchLookupRequestIdRef = useRef<number>(K_SIZE_0);
   const meterSearchRequestIdRef = useRef<number>(K_SIZE_0);
+  const meterDetailRequestIdRef = useRef<number>(K_SIZE_0);
+  const savingRef = useRef(false);
   const initialFilter = useMemo<ManualReadingFilter>(
     () =>
       isFeederScope
@@ -543,6 +547,7 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
   const [changedMeterIds, setChangedMeterIds] = useState<Set<string>>(new Set());
   const [loadingMeters, setLoadingMeters] = useState<boolean>(false);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
+  const [detailLoadError, setDetailLoadError] = useState('');
   const [savingConfirm, setSavingConfirm] = useState<boolean>(false);
   const [searchLookupOptions, setSearchLookupOptions] = useState<AppSelectOption[]>([]);
   const [searchLookupSearch, setSearchLookupSearch] = useState<string>('');
@@ -719,6 +724,10 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
     () => getMeterReadingMetrics(selectedMeter),
     [selectedMeter]
   );
+  const manualReadingValues = useMemo(
+    () => (isFeederScope ? undefined : getManualReadingValues(selectedMeter)),
+    [isFeederScope, selectedMeter]
+  );
 
   const periodInfo = useMemo(() => {
     const range = getPeriodDateRange(filterApplied.periodCode || DEFAULT_FILTER.periodCode);
@@ -778,32 +787,51 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
 
   const fetchMeterPeriod = useCallback(
     async (meter: ManualReadingMeter, appliedFilter: ManualReadingFilter) => {
-      if (!meter.meterCode || !appliedFilter.periodCode) return;
+      if (
+        !meter.meterCode ||
+        !(isFeederScope ? appliedFilter.periodCode : appliedFilter.readingDate)
+      ) {
+        return;
+      }
 
+      const requestId = ++meterDetailRequestIdRef.current;
+      setDetailLoadError('');
       setLoadingDetail(true);
+      const showLoadError = (message: string) => {
+        if (!isFeederScope) setDetailLoadError(message);
+        setLoadingDetail(false);
+        showToast({ type: TYPE_TOAST.ERROR, content: message });
+      };
+
       const searchResponse = await manualMeterReadingServices.searchReadingPeriods({
         page: K_SIZE_0,
         size: DEFAULT_PAGE_SIZE,
         typeInput: '1',
-        periodNo: appliedFilter.periodNo,
         meterNumber: meter.meterCode,
-        // Mọi nguồn nhập (tay, đo xa, theo lộ): mỗi công tơ chỉ có 1 kỳ / mã kỳ. Lọc riêng kỳ nhập
-        // tay thì kỳ đo xa bị bỏ sót → lưu sẽ gọi tạo mới và trùng kỳ (uq_meter_period).
-        periodCode: appliedFilter.periodCode
+        ...(isFeederScope
+          ? { periodCode: appliedFilter.periodCode, periodNo: appliedFilter.periodNo }
+          : { from: appliedFilter.readingDate, to: appliedFilter.readingDate })
       });
+      if (requestId !== meterDetailRequestIdRef.current) return;
 
-      if (hasApiError(searchResponse)) {
-        setLoadingDetail(false);
-        showToast({
-          type: TYPE_TOAST.ERROR,
-          content: getErrorMessage(searchResponse, 'Tải kỳ ghi chỉ số thất bại')
-        });
+      if (hasApiError(searchResponse) || !searchResponse.data) {
+        showLoadError(getErrorMessage(searchResponse, 'Tải kỳ ghi chỉ số thất bại'));
         return;
       }
 
-      const period = searchResponse.data?.items?.[K_SIZE_0];
+      const periods = searchResponse.data.items ?? [];
+      const period = isFeederScope
+        ? periods[K_SIZE_0]
+        : periods.find(
+            ({ meterNumber, readingDate }) =>
+              meterNumber === meter.meterCode &&
+              normalizeDateToApi(readingDate) === appliedFilter.readingDate
+          );
       if (!period?.id) {
-        const preparedRows = await fetchPreparedRows(meter, appliedFilter);
+        const preparedRows = isFeederScope
+          ? await fetchPreparedRows(meter, appliedFilter)
+          : undefined;
+        if (requestId !== meterDetailRequestIdRef.current) return;
         setMeters((prev) =>
           updateMeter(prev, meter.id, (item) => mapPreparedToNewPeriodMeter(item, preparedRows))
         );
@@ -812,25 +840,38 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
       }
 
       const detailResponse = await manualMeterReadingServices.getReadingPeriod({ id: period.id });
+      if (requestId !== meterDetailRequestIdRef.current) return;
+      const detail =
+        !hasApiError(detailResponse) && detailResponse.data?.period
+          ? detailResponse.data
+          : undefined;
+      if (!isFeederScope && !detail) {
+        showLoadError(getErrorMessage(detailResponse, 'Tải chi tiết chỉ số công tơ thất bại'));
+        return;
+      }
+
       const photoResponse = await manualMeterReadingServices.listReadingPhotos({
         periodId: period.id
       });
+      if (requestId !== meterDetailRequestIdRef.current) return;
 
       const photos =
         !hasApiError(photoResponse) && Array.isArray(photoResponse.data)
           ? await loadPhotoPreviews(photoResponse.data)
           : undefined;
-      const detail =
-        !hasApiError(detailResponse) && detailResponse.data
-          ? detailResponse.data
-          : { period, readings: [] };
+      if (requestId !== meterDetailRequestIdRef.current) {
+        photos?.forEach((photo) => revokeObjectUrl(photo.previewUrl));
+        return;
+      }
 
       setMeters((prev) =>
-        updateMeter(prev, meter.id, (item) => mapPeriodDetailToMeter(item, detail, photos))
+        updateMeter(prev, meter.id, (item) =>
+          mapPeriodDetailToMeter(item, detail || { period }, photos)
+        )
       );
       setLoadingDetail(false);
     },
-    [fetchPreparedRows, loadPhotoPreviews]
+    [fetchPreparedRows, isFeederScope, loadPhotoPreviews, revokeObjectUrl]
   );
 
   const fetchMeterStatuses = useCallback(
@@ -860,11 +901,17 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
   );
 
   const fetchMeters = useCallback(
-    async (nextFilter: ManualReadingFilter) => {
+    async (
+      nextFilter: ManualReadingFilter,
+      currentManualSelection?: { meterId: string; changedIds: ReadonlySet<string> }
+    ) => {
       const requestId = meterSearchRequestIdRef.current + K_SIZE_1;
       meterSearchRequestIdRef.current = requestId;
-      setChangedMeterIds(new Set());
+      meterDetailRequestIdRef.current += K_SIZE_1;
+      if (!currentManualSelection) setChangedMeterIds(new Set());
       setLoadingMeters(true);
+      setLoadingDetail(false);
+      setDetailLoadError('');
       const keyword = optionalValue(nextFilter.keyword);
       const searchValue = optionalValue(nextFilter.customerCode) || keyword;
       const response = isFeederScope
@@ -894,18 +941,25 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
         : !Array.isArray(response.data)
           ? response.data.items || []
           : [];
-      const nextMeters = await fetchMeterStatuses(
-        rows.map(mapMeterSearchRowToManualMeter),
-        nextFilter
-      );
+      const mappedMeters = rows.map(mapMeterSearchRowToManualMeter);
+      const nextMeters = isFeederScope
+        ? await fetchMeterStatuses(mappedMeters, nextFilter)
+        : mappedMeters.map((meter) => ({ ...meter, status: 'NOT_ENTERED' as const }));
       if (requestId !== meterSearchRequestIdRef.current) return;
       setLoadingMeters(false);
-      setMeters(nextMeters);
+      const nextSelectedMeter =
+        nextMeters.find(({ id }) => id === currentManualSelection?.meterId) ?? nextMeters[K_SIZE_0];
+      if (currentManualSelection) {
+        setMeters((previous) =>
+          nextMeters.map((meter) => previous.find(({ id }) => id === meter.id) || meter)
+        );
+      } else {
+        setMeters(nextMeters);
+      }
 
-      const firstMeter = nextMeters[K_SIZE_0];
-      setSelectedMeterId(firstMeter?.id || '');
-      if (firstMeter) {
-        await fetchMeterPeriod(firstMeter, nextFilter);
+      setSelectedMeterId(nextSelectedMeter?.id || '');
+      if (nextSelectedMeter && !currentManualSelection?.changedIds.has(nextSelectedMeter.id)) {
+        await fetchMeterPeriod(nextSelectedMeter, nextFilter);
       }
     },
     [fetchMeterPeriod, fetchMeterStatuses, isFeederScope]
@@ -1016,11 +1070,12 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
     (key: keyof ManualReadingFilter, value: string) => {
       // Kỳ / khoảng ngày / ngày ghi áp dụng ngay (giữ nguyên bộ lọc khách hàng đã tìm).
       if (
-        key === 'periodCode' ||
-        key === 'periodNo' ||
-        key === 'periodFrom' ||
-        key === 'periodTo' ||
-        key === 'readingDate'
+        isFeederScope &&
+        (key === 'periodCode' ||
+          key === 'periodNo' ||
+          key === 'periodFrom' ||
+          key === 'periodTo' ||
+          key === 'readingDate')
       ) {
         if (filterDraft[key] === value && filterApplied[key] === value) return;
         const nextApplied =
@@ -1072,8 +1127,11 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
 
       const clearStaleMeterData = () => {
         meterSearchRequestIdRef.current += K_SIZE_1;
+        meterDetailRequestIdRef.current += K_SIZE_1;
         setSelectedMeterId('');
+        setLoadingMeters(false);
         setLoadingDetail(false);
+        setDetailLoadError('');
       };
 
       if (key === 'searchBy') {
@@ -1089,7 +1147,7 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
       }
 
       if (filterDraft[key] === value) return;
-      clearStaleMeterData();
+      if (isFeederScope || key !== 'readingDate') clearStaleMeterData();
       setFilterDraft((prev) => ({ ...prev, [key]: value }));
     },
     [
@@ -1097,17 +1155,33 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
       debouncedFetchSearchLookupOptions,
       filterApplied,
       filterDraft,
+      isFeederScope,
       meters.length,
       reloadForPeriod
     ]
   );
 
   const onApplyFilter = useCallback(async () => {
+    if (savingRef.current) return;
+    if (!isFeederScope && !dayjs(filterDraft.readingDate, FORMAT_DATE_API, true).isValid()) {
+      showToast({ type: TYPE_TOAST.ERROR, content: 'Vui lòng chọn ngày ghi chỉ số' });
+      return;
+    }
+
     setFilterApplied(filterDraft);
-    await fetchMeters(filterDraft);
-  }, [fetchMeters, filterDraft]);
+    await fetchMeters(
+      filterDraft,
+      !isFeederScope &&
+        filterDraft.readingDate === filterApplied.readingDate &&
+        filterDraft.searchBy === filterApplied.searchBy &&
+        filterDraft.customerCode === filterApplied.customerCode
+        ? { meterId: selectedMeterId, changedIds: changedMeterIds }
+        : undefined
+    );
+  }, [changedMeterIds, fetchMeters, filterApplied, filterDraft, isFeederScope, selectedMeterId]);
 
   const onResetFilter = useCallback(async () => {
+    if (savingRef.current) return;
     searchLookupRequestIdRef.current += K_SIZE_1;
     debouncedFetchSearchLookupOptions.cancel();
     setSearchLookupSearch('');
@@ -1121,12 +1195,19 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
   const onSelectMeter = useCallback(
     (meterId: string) => {
       setSelectedMeterId(meterId);
+      if (!isFeederScope && changedMeterIds.has(meterId)) {
+        meterDetailRequestIdRef.current += K_SIZE_1;
+        setLoadingDetail(false);
+        setDetailLoadError('');
+        return;
+      }
+
       const meter = meters.find((item) => item.id === meterId);
       if (meter) {
         fetchMeterPeriod(meter, filterApplied);
       }
     },
-    [fetchMeterPeriod, filterApplied, meters]
+    [changedMeterIds, fetchMeterPeriod, filterApplied, isFeederScope, meters]
   );
 
   const onChangeRegister = useCallback((meterId: string, registerId: string, value: string) => {
@@ -1175,52 +1256,49 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
     );
   }, []);
 
-  const onSelectPhoto = useCallback(
-    (meterId: string, file: File) => {
-      if (!isValidUploadFileSize(file)) {
-        showToast({
-          type: TYPE_TOAST.ERROR,
-          content: getUploadFileSizeError('ảnh chụp công tơ')
-        });
-        return;
-      }
-
-      if (!['image/jpeg', 'image/png'].includes(file.type)) {
-        showToast({
-          type: TYPE_TOAST.ERROR,
-          content: 'Vui lòng chọn ảnh JPG hoặc PNG'
-        });
-        return;
-      }
-
+  const onSelectPhotos = useCallback(
+    (meterId: string, files: File[]) => {
       const meter = meters.find((item) => item.id === meterId);
-      const photoCount =
-        (meter?.uploadedPhotos.length || K_SIZE_0) + (meter?.pendingPhotos.length || K_SIZE_0);
-      if (photoCount >= MAX_READING_PHOTOS) {
+      if (!meter) return;
+
+      const validFiles = files.filter((file) => {
+        if (!isValidUploadFileSize(file)) {
+          showToast({
+            type: TYPE_TOAST.ERROR,
+            content: getUploadFileSizeError('ảnh chụp công tơ')
+          });
+          return false;
+        }
+
+        if (!['image/jpeg', 'image/png'].includes(file.type)) {
+          showToast({ type: TYPE_TOAST.ERROR, content: 'Vui lòng chọn ảnh JPG hoặc PNG' });
+          return false;
+        }
+        return true;
+      });
+      const remaining =
+        MAX_READING_PHOTOS - meter.uploadedPhotos.length - meter.pendingPhotos.length;
+      if (validFiles.length > remaining) {
         showToast({
-          type: TYPE_TOAST.ERROR,
+          type: TYPE_TOAST.WARNING,
           content: `Chỉ được upload tối đa ${MAX_READING_PHOTOS} ảnh công tơ`
         });
-        return;
       }
 
-      const previewUrl = createObjectUrl(file);
-      const pendingPhoto: ManualReadingPendingPhoto = {
-        uid: `${file.name}-${file.lastModified}-${Date.now()}`,
-        name: file.name,
-        file,
-        previewUrl
-      };
+      const photos = validFiles.slice(0, remaining).map((file) => {
+        const previewUrl = createObjectUrl(file);
+        return { uid: previewUrl, name: file.name, file, previewUrl };
+      });
+      if (!photos.length) return;
 
-      setMeters((prev) =>
-        updateMeter(prev, meterId, (item) => ({
+      setMeters((previous) =>
+        updateMeter(previous, meterId, (item) => ({
           ...item,
           status: item.status === 'SAVED' || item.status === 'CONFIRMED' ? 'DRAFT' : item.status,
-          pendingPhotos: [...item.pendingPhotos, pendingPhoto]
+          pendingPhotos: [...item.pendingPhotos, ...photos]
         }))
       );
       setChangedMeterIds((previous) => new Set(previous).add(meterId));
-      showToast({ type: TYPE_TOAST.SUCCESS, content: 'Đã chọn ảnh công tơ' });
     },
     [createObjectUrl, meters]
   );
@@ -1273,7 +1351,7 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
     setMeters((prev) =>
       updateMeter(prev, selectedMeter.id, (meter) => ({
         ...meter,
-        status: 'NOT_ENTERED',
+        status: !isFeederScope && meter.periodId ? meter.status : 'NOT_ENTERED',
         registers: meter.registers.map((register) => ({ ...register, newIndex: '' })),
         reactiveIndex: '',
         reactiveUnitPrice: '',
@@ -1282,7 +1360,7 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
       }))
     );
     setChangedMeterIds((previous) => new Set(previous).add(selectedMeter.id));
-  }, [revokeObjectUrl, selectedMeter]);
+  }, [isFeederScope, revokeObjectUrl, selectedMeter]);
 
   const uploadPendingPhoto = useCallback(async (meter: ManualReadingMeter, periodId: number) => {
     if (!meter.pendingPhotos.length) return meter;
@@ -1395,13 +1473,88 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
   ]);
 
   const saveMeterToServer = useCallback(
-    async (meter: ManualReadingMeter, saveMode: ReadingPeriodSaveMode, showSuccess = true) => {
+    async (meter: ManualReadingMeter, saveMode: ReadingPeriodSaveMode) => {
       if (hasUnsyncedFilter) {
         showToast({
           type: TYPE_TOAST.ERROR,
           content: 'Bộ lọc đã thay đổi. Vui lòng tìm kiếm lại trước khi lưu'
         });
         return false;
+      }
+
+      if (!isFeederScope) {
+        let periodId = meter.periodId;
+        let status = meter.status;
+        if (!periodId || status !== 'SAVED') {
+          const values = getManualReadingValues(meter);
+          const reactiveEnergyIndex = parseVietnameseDecimalInput(meter.reactiveIndex);
+          if (!values || (meter.reactiveIndex && reactiveEnergyIndex === undefined)) {
+            showToast({ type: TYPE_TOAST.ERROR, content: 'Vui lòng nhập đủ chỉ số hợp lệ' });
+            return false;
+          }
+
+          if (!dayjs(filterApplied.readingDate, FORMAT_DATE_API, true).isValid()) {
+            showToast({ type: TYPE_TOAST.ERROR, content: 'Vui lòng chọn ngày ghi chỉ số' });
+            return false;
+          }
+
+          const payload = {
+            readingDate: filterApplied.readingDate,
+            saveMode,
+            ...values,
+            note: meter.note
+          };
+
+          if (periodId) {
+            const response = await manualMeterReadingServices.updateReadingPeriod({
+              id: periodId,
+              ...payload,
+              reactiveEnergyIndex: reactiveEnergyIndex ?? null
+            });
+            if (hasApiError(response)) {
+              showToast({
+                type: TYPE_TOAST.ERROR,
+                content: getErrorMessage(response, 'Cập nhật chỉ số công tơ thất bại')
+              });
+              return false;
+            }
+          } else {
+            const customerId = meter.customerId ?? optionalValue(meter.customerCode);
+            if (customerId === undefined) {
+              showToast({
+                type: TYPE_TOAST.ERROR,
+                content: 'Không xác định được khách hàng của công tơ'
+              });
+              return false;
+            }
+
+            const response = await manualMeterReadingServices.createReadingPeriod({
+              meterNumber: meter.meterCode,
+              customerId,
+              ...payload,
+              reactiveEnergyIndex
+            });
+            if (hasApiError(response) || !response.data?.period?.id) {
+              showToast({
+                type: TYPE_TOAST.ERROR,
+                content: getErrorMessage(response, 'Lưu chỉ số công tơ thất bại')
+              });
+              return false;
+            }
+            periodId = response.data.period.id;
+          }
+          status = saveMode;
+        }
+
+        const savedMeter = await uploadPendingPhoto({ ...meter, periodId, status }, periodId);
+        setMeters((previous) => updateMeter(previous, meter.id, () => savedMeter));
+        if (savedMeter.pendingPhotos.length) return false;
+
+        showToast({
+          type: TYPE_TOAST.SUCCESS,
+          content: status === 'DRAFT' ? 'Đã lưu nháp chỉ số công tơ' : 'Đã lưu chỉ số công tơ'
+        });
+        return true;
       }
 
       const metrics = getMeterReadingMetrics(meter);
@@ -1430,124 +1583,52 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
         return false;
       }
 
-      const customerId = getCustomerIdForRequest(meter);
-      if (customerId === undefined) {
+      const batchId = await resolveFeederBatchId();
+      if (batchId === undefined) return false;
+
+      const response = await evnReadingBatchServices.saveReadings({
+        id: batchId,
+        meters: [
+          {
+            meterNumber: meter.meterCode,
+            reactiveIndex: toNumber(meter.reactiveIndex),
+            readings: meter.registers.map((register) => ({
+              tou: register.tou || register.id,
+              oldIndex: register.oldIndex,
+              newIndex: toNumber(register.newIndex) ?? K_SIZE_0
+            }))
+          }
+        ]
+      });
+      const savedRow = response.data?.meters?.find((row) => row.meterNumber === meter.meterCode);
+      if (hasApiError(response) || !savedRow?.periodId) {
         showToast({
           type: TYPE_TOAST.ERROR,
-          content: 'Không xác định được khách hàng của công tơ'
+          content: getErrorMessage(response, 'Lưu chỉ số công tơ theo lộ thất bại')
         });
         return false;
       }
 
-      const readings = buildReadingItems(meter);
-      const reactiveEnergyIndex = toNumber(meter.reactiveIndex);
-      let savedMeter: ManualReadingMeter | undefined;
+      const detail = await manualMeterReadingServices.getReadingPeriod({ id: savedRow.periodId });
+      const savedMeter =
+        hasApiError(detail) || !detail.data
+          ? { ...meter, periodId: savedRow.periodId, status: 'SAVED' as const }
+          : mapPeriodDetailToMeter(meter, detail.data);
 
-      if (isFeederScope) {
-        // Nhập theo lộ phải đi qua lô chốt EVN: BE tạo/cập nhật kỳ ghi của công tơ con VÀ tính lại
-        // số công tơ đã nhập + trạng thái lô. Gọi thẳng reading-periods thì lô đứng yên ở "Chưa
-        // nhập" và không bao giờ chốt được.
-        const batchId = await resolveFeederBatchId();
-        if (batchId === undefined) return false;
+      const meterWithPhotos = await uploadPendingPhoto(
+        { ...savedMeter, pendingPhotos: meter.pendingPhotos },
+        savedRow.periodId
+      );
+      setMeters((prev) => updateMeter(prev, meter.id, () => meterWithPhotos));
 
-        const response = await evnReadingBatchServices.saveReadings({
-          id: batchId,
-          meters: [
-            {
-              meterNumber: meter.meterCode,
-              reactiveIndex: reactiveEnergyIndex,
-              readings: readings.map((reading) => ({
-                tou: reading.tou,
-                oldIndex: reading.oldIndex,
-                newIndex: reading.newIndex
-              }))
-            }
-          ]
-        });
-        const savedRow = response.data?.meters?.find((row) => row.meterNumber === meter.meterCode);
-        if (hasApiError(response) || !savedRow?.periodId) {
-          showToast({
-            type: TYPE_TOAST.ERROR,
-            content: getErrorMessage(response, 'Lưu chỉ số công tơ theo lộ thất bại')
-          });
-          return false;
-        }
-
-        const detail = await manualMeterReadingServices.getReadingPeriod({ id: savedRow.periodId });
-        savedMeter =
-          hasApiError(detail) || !detail.data
-            ? { ...meter, periodId: savedRow.periodId, status: 'SAVED' }
-            : mapPeriodDetailToMeter(meter, detail.data);
-      } else if (meter.periodId) {
-        const response = await manualMeterReadingServices.updateReadingPeriod({
-          id: meter.periodId,
-          saveMode,
-          periodCode: filterApplied.periodCode,
-          periodNo: Number(filterApplied.periodNo),
-          periodFrom: periodInfo.from,
-          periodTo: periodInfo.to,
-          readingDate: filterApplied.readingDate,
-          readings,
-          reactiveEnergyIndex,
-          note: optionalValue(meter.note)
-        });
-
-        if (hasApiError(response) || !response.data) {
-          showToast({
-            type: TYPE_TOAST.ERROR,
-            content: getErrorMessage(response, 'Cập nhật chỉ số công tơ thất bại')
-          });
-          return false;
-        }
-
-        savedMeter = mapPeriodDetailToMeter(meter, response.data);
-      } else {
-        const response = await manualMeterReadingServices.createReadingPeriod({
-          meterNumber: meter.meterCode,
-          customerId,
-          periodCode: filterApplied.periodCode,
-          periodNo: Number(filterApplied.periodNo),
-          periodFrom: periodInfo.from,
-          periodTo: periodInfo.to,
-          readingDate: filterApplied.readingDate,
-          saveMode,
-          readings,
-          reactiveEnergyIndex,
-          note: optionalValue(meter.note)
-        });
-
-        if (hasApiError(response) || !response.data?.period) {
-          showToast({
-            type: TYPE_TOAST.ERROR,
-            content: getErrorMessage(response, 'Lưu chỉ số công tơ thất bại')
-          });
-          return false;
-        }
-
-        savedMeter = mapPeriodDetailToMeter(meter, {
-          period: response.data.period,
-          readings: response.data.readings
-        });
-      }
-
-      if (savedMeter.periodId) {
-        savedMeter = await uploadPendingPhoto(savedMeter, savedMeter.periodId);
-      }
-
-      setMeters((prev) => updateMeter(prev, meter.id, () => savedMeter as ManualReadingMeter));
-
-      if (showSuccess) {
-        showToast({
-          type: TYPE_TOAST.SUCCESS,
-          content: saveMode === 'DRAFT' ? 'Đã lưu nháp chỉ số công tơ' : 'Đã lưu chỉ số công tơ'
-        });
-      }
+      showToast({
+        type: TYPE_TOAST.SUCCESS,
+        content: saveMode === 'DRAFT' ? 'Đã lưu nháp chỉ số công tơ' : 'Đã lưu chỉ số công tơ'
+      });
 
       return true;
     },
     [
-      filterApplied.periodCode,
-      filterApplied.periodNo,
       filterApplied.periodFrom,
       filterApplied.periodTo,
       filterApplied.readingDate,
@@ -1610,11 +1691,13 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
             type: TYPE_ACTION.PRIMARY,
             stopHide: true,
             onPress: async () => {
+              if (savingRef.current) return;
+              savingRef.current = true;
               setSavingConfirm(true);
               try {
-                const saved = await saveSelectedChangedMeter(saveMode);
-                if (saved) hideDialog();
+                await saveSelectedChangedMeter(saveMode);
               } finally {
+                savingRef.current = false;
                 setSavingConfirm(false);
                 hideDialog();
               }
@@ -1629,7 +1712,11 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
 
   const onSelectMeterWithUnsavedCheck = useCallback(
     (meterId: string) => {
-      if (meterId === selectedMeterId) return;
+      if (meterId === selectedMeterId || savingRef.current) return;
+      if (!isFeederScope) {
+        onSelectMeter(meterId);
+        return;
+      }
 
       const currentMeter = meters.find((meter) => meter.id === selectedMeterId);
       if (!currentMeter || !changedMeterIds.has(currentMeter.id)) {
@@ -1687,6 +1774,7 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
       changedMeterIds,
       fetchMeterPeriod,
       filterApplied,
+      isFeederScope,
       meters,
       onSelectMeter,
       revokeObjectUrl,
@@ -1702,6 +1790,13 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
     selectedMeter,
     selectedMeterId,
     selectedMeterMetrics,
+    manualActiveEnergyIndex: manualReadingValues?.activeEnergyIndex ?? K_SIZE_0,
+    canSaveManualReading:
+      Boolean(manualReadingValues) &&
+      (selectedMeter?.status !== 'SAVED' || selectedMeter.pendingPhotos.length > 0),
+    canSaveManualDraft: Boolean(
+      selectedMeter && selectedMeter.status !== 'SAVED' && changedMeterIds.has(selectedMeter.id)
+    ),
     periodInfo,
     searchByOptions: isFeederScope ? [{ value: 'FEEDER', label: 'Lộ' }] : SEARCH_BY_OPTIONS,
     searchLookupField,
@@ -1716,6 +1811,7 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
     hasUnsyncedFilter,
     loadingMeters,
     loadingDetail,
+    detailLoadError,
     savingConfirm,
     onSearchLookupOptions,
     onOpenSearchLookupDropdown,
@@ -1728,7 +1824,7 @@ export default function useManualMeterReading(options: ManualMeterReadingOptions
     onChangeReactiveIndex,
     onChangeReactiveUnitPrice,
     onChangeNote,
-    onSelectPhoto,
+    onSelectPhotos,
     onRemovePendingPhoto,
     onRemoveUploadedPhoto,
     onClearSelectedMeter,
