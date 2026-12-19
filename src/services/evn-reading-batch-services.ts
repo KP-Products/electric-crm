@@ -2,15 +2,19 @@ import appServices from '@app-services';
 import { ApiResponse } from 'model/common';
 import {
   CreateEvnReadingBatchReq,
+  BatchPhotoReq,
   DeleteEvnReadingBatchRes,
   EvnReadingBatchIdReq,
   EvnReadingBatchRes,
+  EvnBatchDetailRes,
+  EvnBatchPhotoListRes,
   ExportEvnReadingBatchRecordRes,
   FeederMetersReq,
   FeederMetersRes,
   SaveEvnBatchReadingsReq,
   SearchEvnReadingBatchesReq,
   SearchEvnReadingBatchesRes,
+  SaveEvnBatchReadingsReq,
   UpdateEvnReadingBatchReq
 } from 'model/evn-reading-batch';
 import { ApiConstants } from './networking/app-apis';
@@ -64,6 +68,33 @@ const evnReadingBatchServices = {
     call<FeederMetersRes>(() =>
       appServices.post(ApiConstants.BILLING_READING_BATCH_METERS_BY_FEEDER, params)
     ),
+  saveReadings: (params: SaveEvnBatchReadingsReq) =>
+    call<EvnBatchDetailRes>(() =>
+      appServices.post(ApiConstants.BILLING_READING_BATCH_SAVE_READINGS, params)
+    ),
+  detailForInput: (params: EvnReadingBatchIdReq) =>
+    call<EvnBatchDetailRes>(() =>
+      appServices.post(ApiConstants.BILLING_READING_BATCH_DETAIL, params)
+    ),
+  listBatchPhotos: (params: BatchPhotoReq) =>
+    call<EvnBatchPhotoListRes>(() =>
+      appServices.post(ApiConstants.BILLING_READING_BATCH_PHOTO_LIST, params)
+    ),
+  uploadBatchPhoto: async (params: BatchPhotoReq & { file: File }) => {
+    try {
+      const form = new FormData();
+      form.append('file', params.file);
+      return (
+        await appServices.post(ApiConstants.BILLING_READING_BATCH_PHOTO_UPLOAD, form, {
+          params: { batchId: params.batchId, meterNumber: params.meterNumber }
+        })
+      ).data;
+    } catch (error: any) {
+      return error;
+    }
+  },
+  deleteBatchPhoto: (params: { id: number }) =>
+    call(() => appServices.post(ApiConstants.BILLING_READING_BATCH_PHOTO_DELETE, params)),
   exportRecord: async (params: EvnReadingBatchIdReq): Promise<ExportEvnReadingBatchRecordRes> => {
     try {
       const response = await appServices.post(

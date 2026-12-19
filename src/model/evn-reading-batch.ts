@@ -56,8 +56,9 @@ export interface EvnBatchMeterRow {
 }
 
 export interface SearchEvnReadingBatchesReq extends PaginationReq {
-  /** Mã lộ, tìm gần đúng. */
+  meterCode?: string;
   feederCode?: string;
+  periodCode?: string;
   masterMeterId?: string;
   periodCode?: string;
   status?: EvnReadingBatchStatus;
@@ -108,6 +109,53 @@ export interface FeederMetersReq {
 
 export interface EvnReadingBatchRes extends ResultBase<EvnReadingBatch> {}
 export interface FeederMetersRes extends ResultBase<MeterSearchForReadingRow[]> {}
+export interface EvnBatchTouReading {
+  tou: string;
+  oldIndex?: number;
+  newIndex?: number;
+}
+export interface EvnBatchMeterRow {
+  periodId?: number;
+  meterNumber: string;
+  customerCode?: string;
+  customerName?: string;
+  address?: string;
+  multiplier?: number;
+  activeIndex?: number;
+  reactiveIndex?: number;
+  readings?: EvnBatchTouReading[];
+}
+export interface EvnBatchDetail extends EvnReadingBatch {
+  periodCode?: string;
+  periodNo?: number;
+  periodFrom?: string;
+  periodTo?: string;
+  meters?: EvnBatchMeterRow[];
+}
+export interface SaveEvnBatchReadingsReq {
+  id: number;
+  note?: string;
+  meters: Array<{
+    meterNumber: string;
+    activeIndex?: number;
+    reactiveIndex?: number;
+    readings: EvnBatchTouReading[];
+  }>;
+}
+export interface BatchPhotoReq {
+  batchId: number;
+  meterNumber: string;
+}
+export interface EvnBatchPhoto {
+  id: number;
+  fileName?: string;
+  filePath?: string;
+  fileType?: string;
+  fileSize?: number;
+  createdBy?: string;
+}
+export interface EvnBatchDetailRes extends ResultBase<EvnBatchDetail> {}
+export interface EvnBatchPhotoListRes extends ResultBase<EvnBatchPhoto[]> {}
 export interface DeleteEvnReadingBatchRes extends ResultBase {}
 
 export interface ExportEvnReadingBatchRecordRes {

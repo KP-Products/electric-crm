@@ -236,8 +236,8 @@ const EvnReadingBatchScreen = () => {
               key: 'input',
               icon: <EditOutlined />,
               label: 'Nhập chỉ số',
-              disabled: isConfirmed(batch),
-              onClick: () => openReadingInput(batch)
+              disabled: status === 'CONFIRMED' || status === 'DA_CHOT',
+              onClick: openReadingInput
             },
             {
               key: 'detail',
@@ -258,7 +258,7 @@ const EvnReadingBatchScreen = () => {
                   {
                     key: 'edit',
                     icon: <EditOutlined />,
-                    label: 'Sửa lô',
+                    label: 'Sửa thông tin lộ',
                     onClick: () => openEdit(batch)
                   }
                 ]
@@ -268,7 +268,7 @@ const EvnReadingBatchScreen = () => {
                   {
                     key: 'delete',
                     icon: <DeleteOutlined />,
-                    label: 'Xóa lô',
+                    label: 'Xóa lộ',
                     danger: true,
                     onClick: () => {
                       setConfirmBatch(batch);
@@ -337,8 +337,8 @@ const EvnReadingBatchScreen = () => {
 
   const confirmationCopy =
     confirmationAction === 'delete'
-      ? 'Xóa lô chốt nháp này?'
-      : 'Xác nhận chốt số điện với EVN? Sau khi chốt, lô không thể chỉnh sửa.';
+      ? 'Xóa thông tin lộ này?'
+      : 'Xác nhận chốt số điện với EVN? Sau khi chốt, thông tin lộ không thể chỉnh sửa.';
   const runConfirmation = useCallback(async () => {
     if (!confirmBatch) return;
     const action = confirmationAction === 'delete' ? onDelete : onConfirm;
@@ -375,7 +375,7 @@ const EvnReadingBatchScreen = () => {
                 Nhập chỉ số
               </span>
             }
-            onClick={() => openReadingInput()}
+            onClick={openReadingInput}
           />
         </Flex>
         <div className="mt-16 rounded-radius-l border border-color-300 bg-color-50 p-16">
@@ -445,7 +445,7 @@ const EvnReadingBatchScreen = () => {
       </section>
 
       <Drawer
-        title={editingBatch ? 'Cập nhật lô chốt' : 'Tạo lô chốt EVN'}
+        title={editingBatch ? 'Cập nhật thông tin lộ' : 'Tạo thông tin lộ chốt số EVN'}
         open={formOpen}
         onClose={() => setFormOpen(false)}
         placement="right"
@@ -461,7 +461,7 @@ const EvnReadingBatchScreen = () => {
             />
             <ButtonBase
               type="primary"
-              customContent={editingBatch ? 'Lưu' : 'Tạo lô'}
+              customContent={editingBatch ? 'Lưu' : 'Tạo lộ'}
               onClick={() => void submitForm()}
               disabled={actionLoading}
             />
@@ -517,7 +517,7 @@ const EvnReadingBatchScreen = () => {
       </Drawer>
 
       <Modal
-        title={`Chi tiết lô chốt ${detail?.feederCode || detail?.meterCode || ''}`}
+        title={`Chi tiết lộ ${detail?.meterCode || ''}`}
         open={Boolean(detail)}
         footer={null}
         onCancel={onCloseDetail}
