@@ -166,6 +166,7 @@ const MeterFormContent = (props: ManageMeterFormProps) => {
                 control={control}
                 type="number"
                 allowDecimal
+                formatNumberWithCommas
               />
               <AppDatePickerControl
                 name="multiplierEffectiveFrom"
@@ -203,14 +204,15 @@ const MeterFormContent = (props: ManageMeterFormProps) => {
                 <div className="mb-8 text-14 font-medium">Chỉ số đầu {requiredMark}</div>
                 <div className="overflow-hidden rounded-radius-m border border-color-300">
                   <div className="grid grid-cols-[1fr_2fr] bg-color-200 p-8 text-14 font-medium">
-                    <span>Khung giờ</span>
+                    <span>Loại chỉ số</span>
                     <span>Chỉ số</span>
                   </div>
                   {(
                     [
                       { name: 'initialReading', label: 'Giờ bình thường' },
                       { name: 'initialReadingCd', label: 'Cao điểm' },
-                      { name: 'initialReadingTd', label: 'Thấp điểm' }
+                      { name: 'initialReadingTd', label: 'Thấp điểm' },
+                      { name: 'initialReadingReactive', label: 'Vô công' }
                     ] as const
                   ).map((row) => (
                     <div
@@ -225,6 +227,7 @@ const MeterFormContent = (props: ManageMeterFormProps) => {
                         isView={isView}
                         type="number"
                         allowDecimal
+                        formatNumberWithCommas
                         control={control}
                       />
                     </div>
@@ -296,7 +299,7 @@ const MeterFormContent = (props: ManageMeterFormProps) => {
         )}
 
         {!isView && (
-          <div className="fixed bottom-0 left-[254px] right-0 z-[9] bg-color-50 tablet:left-0">
+          <div className="fixed bottom-0 left-[var(--sidebar-width,0px)] right-0 z-[9] bg-color-50">
             <div className="flex justify-end gap-16 px-24 py-16">
               <ButtonBase
                 classNames="app-common-btn flex items-center justify-center mobile:flex-1"

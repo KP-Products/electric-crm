@@ -443,16 +443,9 @@ const MeterManagementScreen = () => {
       };
 
       return (
-        <div className="rounded-radius-l border border-color-300 bg-color-50 p-12">
-          <Flex justify="space-between" align="center" className="mb-8">
-            <TextBase
-              classNames="sub-title4 !text-color-900"
-              text={
-                isUnassignedMeterGroup(record)
-                  ? 'Danh sách công tơ không thuộc lộ'
-                  : 'Danh sách công tơ thuộc lộ'
-              }
-            />
+        <div className="rounded-radius-l border border-color-300 bg-color-50 py-12">
+          <Flex justify="space-between" align="center" className="mb-8 mr-24">
+            <div />
             <div className="text-13 font-medium text-color-700">
               Hiển thị {childState.items.length} / {childState.total} bản ghi
             </div>
@@ -471,7 +464,7 @@ const MeterManagementScreen = () => {
             currentPage={childState.currentPage}
             total={childState.total}
             pagination={childPagination}
-            className="px-4 pb-4"
+            className="px-24 pb-4"
           />
         </div>
       );
